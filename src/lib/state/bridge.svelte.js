@@ -99,11 +99,12 @@ async function onMessage(e) {
 		bridge.loggedIn = !!msg.loggedIn;
 		if (!source || relog) claim(bridge.loggedIn);
 	} else if (msg.type === 'answer') {
-		await fetch('/api/v1/bridge', {
+		const res = await fetch('/api/v1/bridge', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ id: msg.id, ...msg.answer })
-		}).catch(() => {});
+		}).catch((e) => e);
+		if (!(res instanceof Response) || !res.ok) console.warn('ViewTube bridge answer was not accepted', res instanceof Response ? res.status : res);
 	}
 }
 

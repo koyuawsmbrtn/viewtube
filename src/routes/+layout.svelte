@@ -1,4 +1,5 @@
 <script>
+	import './noph.css';
 	import './layout.css';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';

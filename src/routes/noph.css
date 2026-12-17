@@ -1,0 +1,93 @@
+@import 'noph-ui/defaultTheme';
+
+:root {
+	color-scheme: light;
+	--np-color-background: var(--vt-page);
+	--np-color-on-background: var(--vt-fg);
+	--np-color-surface: var(--vt-page);
+	--np-color-surface-dim: var(--vt-page);
+	--np-color-surface-bright: var(--vt-raised);
+	--np-color-surface-container-lowest: var(--vt-page);
+	--np-color-surface-container-low: var(--vt-raised);
+	--np-color-surface-container: var(--vt-overlay);
+	--np-color-surface-container-high: var(--vt-overlay);
+	--np-color-surface-container-highest: var(--vt-overlay);
+	--np-color-surface-variant: var(--vt-tint);
+	--np-color-on-surface: var(--vt-fg);
+	--np-color-on-surface-variant: var(--vt-fg-muted);
+	--np-color-outline: var(--vt-fg-muted);
+	--np-color-outline-variant: var(--vt-line);
+	--np-color-primary: var(--vt-link);
+	--np-color-on-primary: #ffffff;
+	--np-color-primary-container: var(--vt-link);
+	--np-color-on-primary-container: #ffffff;
+	--np-color-secondary: var(--vt-fg);
+	--np-color-on-secondary: var(--vt-page);
+	--np-color-secondary-container: var(--vt-tint);
+	--np-color-on-secondary-container: var(--vt-fg);
+	--np-color-inverse-surface: var(--vt-inverse);
+	--np-color-inverse-on-surface: var(--vt-on-inverse);
+	--np-color-error: #ff0033;
+	--np-color-on-error: #ffffff;
+}
+
+:root {
+	--np-icon-button-icon-color: currentColor;
+	--np-ripple-hover-color: var(--vt-fg);
+	--np-ripple-pressed-color: var(--vt-fg);
+	--np-tonal-button-container-color: var(--vt-tint);
+	--np-tonal-button-label-text-color: var(--vt-fg);
+	--np-text-button-label-text-color: var(--vt-fg);
+	--np-outlined-button-label-text-color: var(--vt-link);
+	--np-outlined-button-outline-color: var(--vt-line);
+	--np-filled-button-container-color: var(--vt-link);
+	--np-filled-button-label-text-color: #ffffff;
+	--np-dialog-container-color: var(--vt-overlay);
+	--np-dialog-container-shape: 1rem;
+}
+
+.np-button.vt-button.vt-md {
+	height: 2.25rem;
+	--np-button-padding: 1rem;
+	--np-button-gap: 0.5rem;
+}
+.np-button.vt-button.vt-sm {
+	height: 2rem;
+	font-size: 0.75rem;
+	--np-button-padding: 0.75rem;
+	--np-button-gap: 0.375rem;
+}
+.np-button.vt-button.vt-with-icon {
+	padding-inline-start: 0.75rem;
+}
+.np-button.vt-button.vt-sm.vt-with-icon {
+	padding-inline-start: 0.5rem;
+}
+.np-button.vt-button.vt-inverse {
+	--np-filled-button-container-color: var(--vt-inverse);
+	--np-filled-button-label-text-color: var(--vt-on-inverse);
+	--np-ripple-hover-color: var(--vt-on-inverse);
+}
+.np-button.vt-button.vt-accent {
+	--np-filled-button-container-color: #ff0033;
+}
+.np-button.vt-button.vt-filled,
+.np-button.vt-button.vt-accent {
+	--np-ripple-hover-color: #ffffff;
+}
+
+.np-icon-button.vt-icon-button.vt-lg {
+	height: 3rem;
+	width: 3rem;
+	--np-icon-button-icon-size: 1.75rem;
+}
+.np-icon-button.vt-icon-button.vt-sm {
+	--np-icon-button-icon-size: 1.125rem;
+}
+.np-icon-button.vt-icon-button.vt-active {
+	background-color: var(--vt-tint);
+}
+
+.vt-switch.vt-switch-sm {
+	zoom: 0.75;
+}

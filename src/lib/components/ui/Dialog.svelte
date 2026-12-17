@@ -1,4 +1,5 @@
 <script>
+	import { Dialog } from 'noph-ui';
 	import IconButton from './IconButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -13,38 +14,27 @@
 	 */
 	let { open = $bindable(), title, width = 'max-w-md', children, actions } = $props();
 
+	/** @type {Record<string, string>} */
+	const widths = { 'max-w-sm': '24rem', 'max-w-md': '28rem', 'max-w-lg': '32rem', 'max-w-xl': '36rem', 'max-w-2xl': '42rem', 'max-w-3xl': '48rem' };
+	const size = $derived(widths[width] ?? width.match(/^max-w-\[(.+)\]$/)?.[1] ?? '28rem');
+
 	/** @type {HTMLDialogElement | undefined} */
-	let dialog = $state();
+	let element = $state();
 
 	$effect(() => {
-		if (open && !dialog?.open) dialog?.showModal();
-		if (!open && dialog?.open) dialog.close();
+		if (open && !element?.open) element?.showModal();
+		if (!open && element?.open) element.close();
 	});
 </script>
 
-<dialog
-	bind:this={dialog}
-	onclose={() => (open = false)}
-	onclick={(e) => e.target === dialog && (open = false)}
-	class={[
-		'bg-overlay text-fg m-auto w-[calc(100%-2rem)] rounded-2xl p-0 shadow-2xl backdrop:bg-black/60',
-		width
-	]}
->
+<Dialog bind:element onclose={() => (open = false)} class="vt-dialog" style="--np-dialog-container-width: {size}" actions={actions}>
 	{#if open}
-		<div class="flex max-h-[85dvh] flex-col">
-			{#if title}
-				<header class="flex items-center justify-between gap-4 px-6 pt-5 pb-3">
-					<h2 class="text-base font-medium">{title}</h2>
-					<IconButton icon="close" size="sm" label={m.close()} onclick={() => (open = false)} />
-				</header>
-			{/if}
-			<div class="scrollbar-thin overflow-y-auto px-6 pb-5">
-				{@render children()}
-			</div>
-			{#if actions}
-				<footer class="border-line flex justify-end gap-2 border-t px-6 py-3">{@render actions()}</footer>
-			{/if}
-		</div>
+		{#if title}
+			<header class="flex items-center justify-between gap-4 pb-3">
+				<h2 class="text-base font-medium">{title}</h2>
+				<IconButton icon="close" size="sm" label={m.close()} onclick={() => (open = false)} />
+			</header>
+		{/if}
+		{@render children()}
 	{/if}
-</dialog>
+</Dialog>

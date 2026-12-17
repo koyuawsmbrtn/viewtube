@@ -1,11 +1,6 @@
 <script>
-	import { goto } from '$app/navigation';
 	import { onDestroy, untrack } from 'svelte';
-	import { api } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { Icon, IconButton, Spinner, Unavailable } from '#lib/components/ui/index.js';
-	import { clock } from '#lib/utils/format.js';
 	import { playback, upNext } from '#lib/state/player.svelte.js';
 	import { settings } from '#lib/state/settings.svelte.js';
 	import { recordProgress, resumePosition } from '#lib/state/library.svelte.js';
@@ -14,18 +9,26 @@
 	import { Engine } from './engine.js';
 	import { auth, refreshAuth } from '#lib/state/auth.svelte.js';
 	import { startBridge, bridgeSettled } from '#lib/state/bridge.svelte.js';
-	import { visibleSegments, segmentAt, highlight } from './sponsorblock.js';
-	import ProgressBar from './ProgressBar.svelte';
+	import { Segments } from './segments.svelte.js';
+	import { videoItem } from './videoItem.js';
+	import { updateMediaSession, updatePosition } from './mediaSession.js';
+	import { shortcutFor } from './shortcuts.js';
+	import { Captions } from './captions.svelte.js';
+	import { playNext, playPrevious as previousIn } from './navigation.js';
+	import PlayerOverlays from './PlayerOverlays.svelte';
 	import SettingsPanel from './SettingsPanel.svelte';
 	import CaptionsOverlay from './CaptionsOverlay.svelte';
 	import StatsPanel from './StatsPanel.svelte';
-	import VolumeControl from './VolumeControl.svelte';
+	import PlayerControls from './PlayerControls.svelte';
+	import PlayerContextMenu from './PlayerContextMenu.svelte';
+	import SegmentPrompt from './SegmentPrompt.svelte';
 	import MusicStage from './music/MusicStage.svelte';
 
 	/** @type {{ startAt?: number }} */
 	let { startAt = 0 } = $props();
 
 	const video = $derived(playback.video);
+	const captions = new Captions(() => media, () => video);
 	let playerWidth = $state(0);
 
 	/** @type {HTMLDivElement | undefined} */ let root = $state();
@@ -47,9 +50,6 @@
 	/** @type {import('./engine.js').Quality[]} */ let qualities = $state([]);
 	/** @type {import('./engine.js').AudioOption[]} */ let audioTracks = $state([]);
 	let activeQuality = $state('');
-	let captionIndex = $state(-1);
-	let translateTo = $state('');
-	/** @type {TextTrack | null} */ let textTrack = $state(null);
 
 	let controlsVisible = $state(true);
 	let settingsOpen = $state(false);
@@ -65,15 +65,8 @@
 	let liveEnd = $state(0);
 	let atLiveEdge = $state(true);
 
-	/** @type {import('#lib/api.js').Segment[]} */ let segments = $state([]);
-	/** @type {Set<string>} */ let handled = new Set();
-	/** @type {import('#lib/api.js').Segment | null} */ let manualSkip = $state(null);
-	let mutedBySegment = false;
+	const sb = new Segments();
 
-	const shownSegments = $derived(visibleSegments(segments));
-	const poi = $derived(highlight(segments));
-	const chapters = $derived(video?.chapters ?? []);
-	const currentChapter = $derived(chapters.findLast((c) => c.start <= time));
 	const next = $derived.by(() => {
 		const n = video && upNext();
 		if (!n) return null;
@@ -120,11 +113,9 @@
 		ended = false;
 		waiting = true;
 		starting = true;
-		segments = [];
-		handled = new Set();
-		manualSkip = null;
+		sb.reset();
 		qualities = [];
-		setCaption(-1);
+		captions.set(-1);
 		if (v.unplayable) {
 			error = v.unplayable.reason;
 			waiting = false;
@@ -155,7 +146,7 @@
 			audioTracks = engine.audioTracks();
 			activeQuality = engine.activeQuality();
 			if (v.music) engine.preferLowestVideo();
-			restoreCaptions(v);
+			captions.restore(v);
 			media?.play().then(
 				() => (starting = false),
 				() => ((paused = true), (starting = false))
@@ -169,9 +160,9 @@
 			error = /** @type {Error} */ (e).message || m.playback_error();
 			starting = false;
 		}
-		if (v.live) return updateMediaSession(v);
-		api(`/sponsorblock/${v.id}`).then((/** @type {any} */ s) => v.id === video?.id && (segments = s)).catch(() => {});
-		updateMediaSession(v);
+		updateMediaSession(v, sessionHandlers);
+		if (v.live) return;
+		sb.load(v.id, () => v.id === video?.id);
 	}
 
 	$effect(() => {
@@ -183,48 +174,9 @@
 
 	onDestroy(() => engine?.destroy());
 
-	/** @param {import('#lib/api.js').VideoDetails} v */
-	function restoreCaptions(v) {
-		if (!settings.captions.enabled || !v.captions.length) return;
-		const want = settings.captions.lang || getLocale();
-		const exact = v.captions.findIndex((c) => c.lang === want && !c.auto);
-		const any = v.captions.findIndex((c) => c.lang.split('-')[0] === want.split('-')[0]);
-		setCaption(exact >= 0 ? exact : any >= 0 ? any : 0);
-	}
-
-	/** @param {number} index @param {string} [tlang] */
-	function setCaption(index, tlang = '') {
-		media?.querySelectorAll('track').forEach((t) => t.remove());
-		textTrack = null;
-		captionIndex = index;
-		translateTo = tlang;
-		const c = video?.captions[index];
-		if (!c || !media) return;
-		const el = document.createElement('track');
-		el.kind = 'subtitles';
-		el.srclang = tlang || c.lang;
-		el.src = c.url + (tlang ? `&tlang=${tlang}` : '');
-		el.default = true;
-		media.appendChild(el);
-		el.track.mode = 'hidden';
-		textTrack = el.track;
-	}
-
-	/** @param {number} index @param {string} [tlang] */
-	function chooseCaption(index, tlang) {
-		setCaption(index, tlang);
-		settings.captions.enabled = index >= 0;
-		if (index >= 0) settings.captions.lang = tlang || video?.captions[index]?.lang || '';
-	}
-
 	function toggleCaptions() {
 		if (!video?.captions.length) return;
-		if (captionIndex >= 0) chooseCaption(-1);
-		else {
-			settings.captions.enabled = true;
-			restoreCaptions(video);
-		}
-		showFlash('captions', captionIndex >= 0 ? m.subtitles_on() : m.subtitles_off());
+		showFlash('captions', captions.toggle() ? m.subtitles_on() : m.subtitles_off());
 	}
 
 	function togglePlay() {
@@ -295,26 +247,11 @@
 			return;
 		}
 
-		const hit = segmentAt(segments, time, handled);
-		manualSkip = hit?.action === 'manual' ? hit.segment : null;
-		if (hit?.action === 'skip') {
-			handled.add(hit.segment.uuid);
-			const from = time;
-			seek(hit.segment.end);
-			toast(m.sponsor_skipped({ category: categoryName(hit.segment.category) }), {
-				label: m.undo(),
-				run: () => seek(from - 0.5)
-			});
-		}
-		const inMute = hit?.action === 'mute';
-		if (inMute !== mutedBySegment) {
-			mutedBySegment = inMute;
-			media.muted = inMute || settings.muted;
-		}
+		sb.tick(time, media, seek);
 
 		if (Math.abs(time - lastSaved) > 5) {
 			lastSaved = time;
-			recordProgress(asItem(video), time, duration);
+			recordProgress(videoItem(video), time, duration);
 		}
 
 		if (sleepAt && Date.now() >= sleepAt) {
@@ -322,42 +259,7 @@
 			sleepAt = null;
 			toast(m.sleep_timer_paused());
 		}
-		if ('mediaSession' in navigator && duration) {
-			if (duration > 0 && Number.isFinite(duration)) navigator.mediaSession.setPositionState?.({ duration, position: Math.min(Math.max(time, 0), duration), playbackRate: speed || 1 });
-		}
-	}
-
-	/** @param {import('#lib/api.js').VideoDetails} v @returns {import('#lib/api.js').Video} */
-	function asItem(v) {
-		return {
-			type: 'video',
-			id: v.id,
-			title: v.title,
-			author: v.author,
-			authorId: v.authorId,
-			thumbnail: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
-			duration: clock(v.lengthSeconds),
-			views: '',
-			published: v.relativeDate,
-			live: v.live
-		};
-	}
-
-	/** @param {string} c */
-	function categoryName(c) {
-		/** @type {Record<string, () => string>} */
-		const names = {
-			sponsor: m.sb_sponsor,
-			selfpromo: m.sb_selfpromo,
-			interaction: m.sb_interaction,
-			intro: m.sb_intro,
-			outro: m.sb_outro,
-			preview: m.sb_preview,
-			music_offtopic: m.sb_music_offtopic,
-			filler: m.sb_filler,
-			poi_highlight: m.sb_poi_highlight
-		};
-		return names[c]?.() ?? c;
+		updatePosition(time, duration, speed);
 	}
 
 	function onended() {
@@ -371,18 +273,7 @@
 		if (playback.queue.length || n.list) playNext();
 	}
 
-	function playNext() {
-		const n = upNext();
-		if (!n) return;
-		if (playback.queue[0]?.id === n.id) playback.queue.shift();
-		goto(n.list ? `/watch?v=${n.id}&list=${n.list}&index=${(n.index ?? 0) + 1}` : `/watch?v=${n.id}`);
-	}
-
-	function playPrevious() {
-		if (time > 3 || !playback.playlist) return seek(0);
-		const i = Math.max(0, playback.playlist.index - 1);
-		goto(`/watch?v=${playback.playlist.videos[i].id}&list=${playback.playlist.id}&index=${i + 1}`);
-	}
+	const playPrevious = () => previousIn(time, seek);
 
 	/** @param {number | null} minutes */
 	function setSleep(minutes) {
@@ -445,38 +336,24 @@
 
 	/** @param {KeyboardEvent} e */
 	function onkeydown(e) {
-		if (!video || e.ctrlKey || e.metaKey || e.altKey) return;
-		const t = /** @type {HTMLElement} */ (e.target);
-		if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
-		const k = e.key;
-		/** @type {Record<string, () => void>} */
-		const actions = {
-			k: togglePlay,
-			' ': togglePlay,
-			j: () => seekBy(-10),
-			l: () => seekBy(10),
-			ArrowLeft: () => seekBy(-5),
-			ArrowRight: () => seekBy(5),
-			ArrowUp: () => changeVolume(0.05),
-			ArrowDown: () => changeVolume(-0.05),
-			m: () => ((settings.muted = !settings.muted), showFlash(settings.muted ? 'volumeOff' : 'volumeUp')),
-			f: toggleFullscreen,
-			t: () => (playback.theater = !playback.theater),
-			c: toggleCaptions,
-			'+': () => (settings.captions.size = Math.min(settings.captions.size + 0.25, 3)),
-			'-': () => (settings.captions.size = Math.max(settings.captions.size - 0.25, 0.5)),
-			'>': () => (setSpeed(speed + 0.25), showFlash('speed', `${speed}x`)),
-			'<': () => (setSpeed(speed - 0.25), showFlash('speed', `${speed}x`)),
-			',': () => paused && seek(time - 1 / 30),
-			'.': () => paused && seek(time + 1 / 30),
-			Home: () => seek(0),
-			End: () => seek(duration),
-			N: playNext,
-			P: playPrevious,
-			'?': () => (ui.shortcutsOpen = true)
-		};
-		if (/^[0-9]$/.test(k) && duration) return void (e.preventDefault(), seek((Number(k) / 10) * duration));
-		const action = actions[k] ?? (k.length === 1 ? actions[k.toLowerCase()] : undefined);
+		if (!video) return;
+		const action = shortcutFor(e, {
+			togglePlay,
+			seekBy,
+			seek,
+			changeVolume,
+			toggleMute: () => ((settings.muted = !settings.muted), showFlash(settings.muted ? 'volumeOff' : 'volumeUp')),
+			toggleFullscreen,
+			toggleTheater: () => (playback.theater = !playback.theater),
+			toggleCaptions,
+			captionSize: (d) => (settings.captions.size = Math.min(Math.max(settings.captions.size + d, 0.5), 3)),
+			changeSpeed: (d) => (setSpeed(speed + d), showFlash('speed', `${speed}x`)),
+			frame: (d) => paused && seek(time + d / 30),
+			next: playNext,
+			previous: playPrevious,
+			help: () => (ui.shortcutsOpen = true),
+			duration: () => duration
+		});
 		if (!action) return;
 		e.preventDefault();
 		action();
@@ -490,22 +367,14 @@
 		showFlash(delta > 0 ? 'volumeUp' : 'volumeDown', `${Math.round(settings.volume * 100)}%`);
 	}
 
-	/** @param {import('#lib/api.js').VideoDetails} v */
-	function updateMediaSession(v) {
-		if (!('mediaSession' in navigator)) return;
-		navigator.mediaSession.metadata = new MediaMetadata({
-			title: v.title,
-			artist: v.author,
-			artwork: [{ src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }]
-		});
-		navigator.mediaSession.setActionHandler('play', () => media?.play());
-		navigator.mediaSession.setActionHandler('pause', () => media?.pause());
-		navigator.mediaSession.setActionHandler('seekbackward', () => seekBy(-10));
-		navigator.mediaSession.setActionHandler('seekforward', () => seekBy(10));
-		navigator.mediaSession.setActionHandler('seekto', (d) => d.seekTime != null && seek(d.seekTime));
-		navigator.mediaSession.setActionHandler('nexttrack', () => playNext());
-		navigator.mediaSession.setActionHandler('previoustrack', () => playPrevious());
-	}
+	const sessionHandlers = {
+		play: () => media?.play(),
+		pause: () => media?.pause(),
+		seekBy,
+		seek,
+		next: () => playNext(),
+		previous: () => playPrevious()
+	};
 
 	async function copyUrl(/** @type {boolean} */ atTime) {
 		if (!video) return;
@@ -533,7 +402,6 @@
 
 {#if video}
 	<div class="relative size-full" bind:clientWidth={playerWidth}>
-
 		<div
 			bind:this={root}
 			bind:clientHeight={playerHeight}
@@ -552,7 +420,7 @@
 				contextMenu = { x: e.clientX - r.left, y: e.clientY - r.top };
 			}}
 		>
-			<!-- svelte-ignore a11y_media_has_caption (captions are rendered by CaptionsOverlay) -->
+			<!-- svelte-ignore a11y_media_has_caption -->
 			<video
 				bind:this={media}
 				class={['size-full', video.music && 'opacity-0']}
@@ -576,51 +444,21 @@
 				<MusicStage videoId={video.id} {media} compact={playerWidth < 640} onseek={seek} onbackground={onsurface} />
 			{/if}
 
-			<CaptionsOverlay track={textTrack} raised={showControls} {playerHeight} />
+			<CaptionsOverlay track={captions.track} raised={showControls} {playerHeight} />
 
-			{#if waiting && (!paused || starting) && !error}
-				<div class="pointer-events-none absolute inset-0 flex items-center justify-center"><Spinner size={56} /></div>
-			{/if}
-
-			{#if flash}
-				{#key flash.key}
-					<div class="animate-pop pointer-events-none absolute top-1/2 left-1/2 flex size-16 flex-col items-center justify-center rounded-full bg-black/60">
-						<Icon name={flash.icon} size={flash.text ? 24 : 36} />
-						{#if flash.text}<span class="text-xs font-medium">{flash.text}</span>{/if}
-					</div>
-				{/key}
-			{/if}
-
-			{#if error}
-				<div class="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/85 text-white">
-					<Unavailable
-						compact
-						kind={video.unplayable?.kind ?? 'other'}
-						reason={error}
-						videoId={video.id}
-						channelId={video.authorId}
-						onretry={video.unplayable ? undefined : () => video && load(video, time)}
-					/>
-				</div>
-			{/if}
+			<PlayerOverlays {video} loading={waiting && (!paused || starting) && !error} {flash} {error} onretry={() => video && load(video, time)} />
 
 			{#if statsOpen}
 				<StatsPanel {engine} videoId={video.id} {media} onclose={() => (statsOpen = false)} />
 			{/if}
 
-			{#if manualSkip}
-				<button
-					type="button"
-					class="animate-fade-in absolute end-3 bottom-20 flex items-center gap-2 rounded-lg bg-black/80 px-4 py-2.5 text-sm font-medium hover:bg-black"
-					onclick={() => manualSkip && (handled.add(manualSkip.uuid), seek(manualSkip.end), (manualSkip = null))}
-				>
-					{m.skip_segment({ category: categoryName(manualSkip.category) })}<Icon name="skip" size={20} />
-				</button>
-			{:else if poi && time < poi.start - 2 && time < 30}
-				<button type="button" class="animate-fade-in absolute end-3 bottom-20 flex items-center gap-2 rounded-lg bg-black/80 px-4 py-2.5 text-sm font-medium hover:bg-black" onclick={() => poi && seek(poi.start)}>
-					<Icon name="star" size={20} />{m.jump_to_highlight()}
-				</button>
-			{/if}
+			<SegmentPrompt
+				manualSkip={sb.manualSkip}
+				poi={sb.poi}
+				{time}
+				onskip={(segment) => sb.skip(segment, seek)}
+				onseek={seek}
+			/>
 
 			{#if settingsOpen}
 				<div class="absolute end-3 bottom-16 z-30">
@@ -632,10 +470,10 @@
 						{speed}
 						onspeed={setSpeed}
 						captions={video.captions}
-						{captionIndex}
-						{translateTo}
+						captionIndex={captions.index}
+						translateTo={captions.translateTo}
 						translations={video.translationLanguages}
-						oncaptions={chooseCaption}
+						oncaptions={(i, t) => captions.choose(i, t)}
 						{audioTracks}
 						onaudio={(id) => (engine?.setAudioTrack(id), (audioTracks = engine?.audioTracks() ?? []))}
 						{sleepAt}
@@ -647,77 +485,39 @@
 			{/if}
 
 			{#if contextMenu}
-				<div class="absolute z-40 w-64 rounded-xl bg-black/90 py-2 text-sm backdrop-blur" style:left="{Math.min(contextMenu.x, (root?.clientWidth ?? 300) - 260)}px" style:top="{Math.min(contextMenu.y, (root?.clientHeight ?? 300) - 220)}px">
-					{#each contextItems as item (item.label)}
-						<button type="button" class="flex w-full items-center gap-4 px-4 py-2 text-start hover:bg-white/10" onclick={() => ((contextMenu = null), item.run())}>
-							<Icon name={item.icon} size={20} /><span class="flex-1">{item.label}</span>
-							{#if item.checked}<Icon name="check" size={20} />{/if}
-						</button>
-					{/each}
-				</div>
+				<PlayerContextMenu
+					x={contextMenu.x}
+					y={contextMenu.y}
+					width={root?.clientWidth ?? 300}
+					height={root?.clientHeight ?? 300}
+					items={contextItems}
+					onclose={() => (contextMenu = null)}
+				/>
 			{/if}
 
-			<div
-				class={[
-					'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-3 pt-10 transition-opacity duration-200',
-					showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
-				]}
-			>
-				{#if video.live}
-					<ProgressBar
-						duration={Math.max(liveEnd - liveStart, 1)}
-						time={atLiveEdge ? liveEnd - liveStart : time - liveStart}
-						buffered={buffered - liveStart}
-						chapters={[]}
-						segments={[]}
-						storyboard={null}
-						onseek={(t) => seek(liveStart + t)}
-						onscrubbing={(s) => (scrubbing = s)}
-					/>
-				{:else}
-					<ProgressBar
-						{duration}
-						{time}
-						{buffered}
-						{chapters}
-						segments={shownSegments}
-						storyboard={video.music ? null : video.storyboard}
-						onseek={seek}
-						onscrubbing={(s) => (scrubbing = s)}
-					/>
-				{/if}
-				<div class="flex h-12 items-center gap-1">
-					{#if playback.playlist}
-						<IconButton icon="previous" label={m.previous() + ' (Shift+P)'} onclick={playPrevious} />
-					{/if}
-					<IconButton icon={paused ? (ended ? 'replay' : 'play') : 'pause'} label={(paused ? m.play() : m.pause()) + ' (k)'} onclick={togglePlay} />
-					{#if next}
-						<IconButton icon="next" label={m.next() + ' (Shift+N)'} onclick={playNext} />
-					{/if}
-					<VolumeControl bind:volume={settings.volume} bind:muted={settings.muted} />
-					{#if video.live}
-						<button type="button" class="flex items-center gap-2 px-2 text-[13px] font-medium" title={m.go_live()} onclick={() => engine?.goLive()}>
-							<span class={['size-2 rounded-full', atLiveEdge ? 'bg-accent' : 'bg-white/50']}></span>{m.live_badge()}
-						</button>
-					{:else}
-						<span class="px-2 text-[13px] whitespace-nowrap tabular-nums">
-							{clock(time)} <span class="text-white/70">/ {clock(duration)}</span>
-						</span>
-					{/if}
-					{#if currentChapter?.title}
-						<span class="hidden min-w-0 truncate text-[13px] sm:inline">• {currentChapter.title}</span>
-					{/if}
-					<span class="flex-1"></span>
-						{#if video.captions.length}
-							<IconButton icon="captions" label={m.subtitles() + ' (c)'} onclick={toggleCaptions} class={captionIndex >= 0 ? 'after:bg-accent relative after:absolute after:inset-x-2.5 after:bottom-1.5 after:h-0.5 after:rounded' : ''} />
-						{/if}
-					<IconButton icon="settings" label={m.settings()} onclick={() => (settingsOpen = !settingsOpen)} class={settingsOpen ? 'rotate-30' : ''} />
-					{#if !fullscreen}
-						<IconButton icon="theater" label={(playback.theater ? m.default_view() : m.theater_mode()) + ' (t)'} onclick={() => (playback.theater = !playback.theater)} />
-					{/if}
-					<IconButton icon={fullscreen ? 'fullscreenExit' : 'fullscreen'} label={(fullscreen ? m.exit_fullscreen() : m.fullscreen()) + ' (f)'} onclick={toggleFullscreen} />
-				</div>
-			</div>
+			<PlayerControls
+				{video}
+				visible={showControls}
+				{paused}
+				{ended}
+				{fullscreen}
+				{time}
+				{duration}
+				{buffered}
+				live={{ start: liveStart, end: liveEnd, atEdge: atLiveEdge }}
+				segments={sb.shown}
+				hasNext={!!next}
+				captionsOn={captions.index >= 0}
+				bind:settingsOpen
+				bind:scrubbing
+				onseek={seek}
+				ontoggleplay={togglePlay}
+				onnext={playNext}
+				onprevious={playPrevious}
+				oncaptions={toggleCaptions}
+				onfullscreen={toggleFullscreen}
+				ongolive={() => engine?.goLive()}
+			/>
 		</div>
 	</div>
 {/if}

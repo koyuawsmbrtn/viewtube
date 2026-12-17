@@ -10,6 +10,9 @@ if [ "$VIEWTUBE_IPV6_ROTATION" = "1" ] && [ -z "$VIEWTUBE_PROXY" ]; then
 		esac
 	fi
 	if [ -n "$VIEWTUBE_IPV6_PREFIX" ]; then
+		if [ "$(cat /proc/sys/net/ipv6/ip_nonlocal_bind 2>/dev/null)" != "1" ]; then
+			echo 1 > /proc/sys/net/ipv6/ip_nonlocal_bind 2>/dev/null || echo "[entrypoint] net.ipv6.ip_nonlocal_bind is 0 and cannot be changed from here; set it to 1 on the host"
+		fi
 		if ip -6 route replace local "$VIEWTUBE_IPV6_PREFIX" dev lo 2>/dev/null; then
 			echo "[entrypoint] $VIEWTUBE_IPV6_PREFIX is now usable as source addresses"
 			export VIEWTUBE_IPV6_PREFIX

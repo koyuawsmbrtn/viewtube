@@ -9,20 +9,25 @@ import { randomUUID } from 'node:crypto';
  *   loggedIn: boolean,
  *   since: number,
  *   end: () => void,
+ *   quietUntil: number,
  *   }} Link
  */
 
 /** @type {Map<string, Link>} */
 const links = (/** @type {any} */ (globalThis).__viewtubeBridgeLinks ??= new Map());
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 10_000;
+const QUIET_MS = 30_000;
 const WEB_CLIENTS = new Set(['WEB', 'MWEB', 'WEB_REMIX', 'WEB_EMBEDDED_PLAYER', 'WEB_CREATOR', 'WEB_KIDS']);
 const ALLOWED = /^https:\/\/((www|m|music)\.youtube\.com|youtubei\.googleapis\.com|suggestqueries-clients6\.youtube\.com)\//;
 
 /** @param {string | undefined} sid */
-export const bridged = (sid) => !!sid && links.has(sid);
+export const bridged = (sid) => !!sid && answering(links.get(sid));
 
 /** @param {string | undefined} sid */
-export const bridgeLoggedIn = (sid) => !!sid && !!links.get(sid)?.loggedIn;
+export const bridgeLoggedIn = (sid) => !!sid && answering(links.get(sid)) && !!links.get(sid)?.loggedIn;
+
+/** @param {Link | undefined} link */
+const answering = (link) => !!link && link.quietUntil < Date.now();
 
 /**
  * @param {string} sid
@@ -44,6 +49,7 @@ export function openLink(sid, loggedIn, onclose) {
 		},
 		pending: new Map(),
 		loggedIn,
+		quietUntil: 0,
 		since: Date.now(),
 		end: () => {
 			clearInterval(ping);
@@ -82,6 +88,11 @@ async function relay(sid, link, job, attempt = 0) {
 	const result = await new Promise((resolve) => {
 		const timer = setTimeout(() => {
 			link.pending.delete(id);
+			if (link.quietUntil < Date.now()) {
+				link.quietUntil = Date.now() + QUIET_MS;
+				link.send('unanswered', {});
+				console.warn('[bridge] the browser stopped answering, serving from the server for a while');
+			}
 			resolve(null);
 		}, TIMEOUT_MS);
 		link.pending.set(id, { resolve, reject: () => resolve('closed'), timer });
@@ -120,6 +131,7 @@ function close(sid, link) {
 /** @param {string} sid @param {string} id @param {Answer} answer */
 export function answer(sid, id, answer) {
 	const link = links.get(sid);
+	if (link) link.quietUntil = 0;
 	const p = link?.pending.get(id);
 	if (!link || !p) return false;
 	link.pending.delete(id);
@@ -168,6 +180,7 @@ export function bridgeFetch(sid) {
 		const link = links.get(sid);
 		if (!ALLOWED.test(req.url)) return fetch(req);
 		if (!link) return fallback(req, 'no browser link');
+		if (!answering(link)) return fallback(req, 'the browser is not answering');
 		const text = init.body ?? (req.body ? await req.clone().text() : null);
 		/** @type {Record<string, string>} */
 		const headers = {};

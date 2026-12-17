@@ -44,7 +44,7 @@ function agentFor(address) {
 		state.agents.set(address, agent);
 		return agent;
 	}
-	agent = new Agent({ connect: { localAddress: address, family: 6 }, keepAliveTimeout: 30_000 });
+	agent = new Agent({ localAddress: address, connect: { family: 6 }, keepAliveTimeout: 30_000 });
 	state.agents.set(address, agent);
 	if (state.agents.size > MAX_AGENTS) {
 		const [oldest, old] = state.agents.entries().next().value ?? [];
@@ -117,8 +117,8 @@ async function start() {
 		const fixed = process.env.VIEWTUBE_IPV6_PREFIX;
 		state.prefix = fixed ? expand(`${fixed.split('/')[0].replace(/::$/, '')}::`).slice(0, 4).join(':') : await publicPrefix();
 		const test = addressFor('selftest');
-		const res = await fetch('https://www.youtube.com/generate_204', /** @type {any} */ ({ dispatcher: agentFor(test), signal: AbortSignal.timeout(10_000) }));
-		if (res.status !== 204) throw new Error(`self test got ${res.status}`);
+		const seen = await (await fetch('https://ifconfig.me/ip', /** @type {any} */ ({ dispatcher: agentFor(test), signal: AbortSignal.timeout(10_000), headers: { 'user-agent': 'curl/8' } }))).text();
+		if (expand(seen.trim()).join(':') !== expand(test).join(':')) throw new Error(`sent from ${test} but the internet saw ${seen.trim().slice(0, 60)}; is net.ipv6.ip_nonlocal_bind set to 1 on the host?`);
 		console.log(`[egress] rotating YouTube traffic across ${state.prefix}::/64`);
 	} catch (e) {
 		console.error('[egress] IPv6 rotation is off:', /** @type {Error} */ (e).message);

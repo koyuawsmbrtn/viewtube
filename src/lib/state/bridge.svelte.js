@@ -21,6 +21,26 @@ const toExtension = (message) => window.postMessage({ source: 'viewtube-page', .
 let leader = false;
 let claiming = false;
 let wanted = false;
+/** @type {(() => void) | null} */
+let releaseLock = null;
+/** @type {ReturnType<typeof setInterval> | undefined} */
+let health;
+
+function resign() {
+	source?.close();
+	source = null;
+	clearInterval(health);
+	leader = false;
+	claiming = false;
+	releaseLock?.();
+	releaseLock = null;
+}
+
+async function verify() {
+	if (!leader) return;
+	const alive = await checkExtension(1500);
+	if (!alive) resign();
+}
 
 /** @param {boolean} loggedIn */
 function claim(loggedIn) {
@@ -36,7 +56,9 @@ function claim(loggedIn) {
 	navigator.locks.request('viewtube-bridge', () => {
 		leader = true;
 		connect(wanted);
-		return new Promise(() => {});
+		clearInterval(health);
+		health = setInterval(verify, 30_000);
+		return new Promise((resolve) => (releaseLock = () => resolve(undefined)));
 	});
 }
 
@@ -61,6 +83,7 @@ function connect(loggedIn) {
 		if (changed) invalidateAll();
 	});
 	source.addEventListener('job', (e) => toExtension({ type: 'fetch', ...JSON.parse(e.data) }));
+	source.addEventListener('unanswered', () => verify());
 	source.onerror = () => (bridge.connected = false);
 }
 
@@ -97,6 +120,7 @@ export function checkExtension(ms = 800) {
 			const i = waiting.indexOf(done);
 			if (i >= 0) waiting.splice(i, 1);
 			if (!alive) {
+				if (leader) resign();
 				source?.close();
 				source = null;
 				bridge.available = false;

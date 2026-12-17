@@ -1,5 +1,4 @@
 <script>
-	// Plain YouTube text with clickable links, timestamps, #tags and @mentions.
 	import { segments } from '#lib/utils/text.js';
 	import { seekTo } from '#lib/state/player.svelte.js';
 

@@ -1,4 +1,3 @@
-// The ViewTube UI kit. Import from '#lib/components/ui/index.js'.
 export { default as Avatar } from './Avatar.svelte';
 export { default as Button } from './Button.svelte';
 export { default as Chip } from './Chip.svelte';

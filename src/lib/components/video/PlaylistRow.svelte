@@ -1,5 +1,4 @@
 <script>
-	// Playlist / mix result: stacked thumbnail with the video count.
 	import { Icon } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 

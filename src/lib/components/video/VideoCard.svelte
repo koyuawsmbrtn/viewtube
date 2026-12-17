@@ -1,6 +1,5 @@
 <script>
 	import { avatarFor, channelHrefFor } from '#lib/state/avatars.svelte.js';
-	// Home-page grid card: big thumbnail, channel avatar, two-line title.
 	import { Avatar } from '#lib/components/ui/index.js';
 	import { ago } from '#lib/utils/format.js';
 	import Thumbnail from './Thumbnail.svelte';

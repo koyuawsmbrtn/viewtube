@@ -1,5 +1,4 @@
 <script>
-	// A playlist page; also Watch later / Liked videos and local playlists.
 	import { api, qs, appendUnique } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button, InfiniteScroll } from '#lib/components/ui/index.js';
@@ -37,7 +36,7 @@
 	}
 </script>
 
-<svelte:head><title>{title} - ViewTube</title></svelte:head>
+<svelte:head><title>{title} • ViewTube</title></svelte:head>
 
 <div class="mx-auto flex max-w-[1284px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
 	<aside class="relative shrink-0 overflow-hidden rounded-2xl p-6 text-white lg:sticky lg:top-20 lg:h-[calc(100dvh-104px)] lg:w-90">

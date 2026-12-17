@@ -1,5 +1,4 @@
 <script>
-	// The playlist box beside the player on /watch?list=…
 	import { IconButton } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { playback } from '#lib/state/player.svelte.js';
@@ -18,7 +17,7 @@
 	<section class="border-line mb-4 overflow-hidden rounded-xl border">
 		<header class="bg-tint px-4 pt-3 pb-1">
 			<h2 class="text-xl font-bold">{pl.title}</h2>
-			<p class="text-fg-muted text-xs">{pl.author} – {pl.index + 1} / {pl.videos.length}</p>
+			<p class="text-fg-muted text-xs">{pl.author} • {pl.index + 1} / {pl.videos.length}</p>
 			<div class="-ms-2 mt-1 flex">
 				<IconButton icon="loop" label={m.loop_playlist()} active={pl.loop} onclick={() => pl && (pl.loop = !pl.loop)} />
 				<IconButton icon="shuffle" label={m.shuffle()} active={pl.shuffle} onclick={() => pl && (pl.shuffle = !pl.shuffle)} />

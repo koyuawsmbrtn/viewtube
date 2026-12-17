@@ -1,5 +1,4 @@
 <script>
-	// Renders a mixed list of search results (videos, channels, playlists).
 	import VideoRow from './VideoRow.svelte';
 	import ChannelRow from './ChannelRow.svelte';
 	import PlaylistRow from './PlaylistRow.svelte';

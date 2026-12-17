@@ -1,8 +1,4 @@
 <script>
-	// "You", like YouTube's: the account header, then shelves for history,
-	// Watch later, liked videos and playlists, each with "View all".
-	// Signed in, the shelves come from the YouTube account; signed out, from
-	// what this browser keeps.
 	import { api, qs } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Avatar, Button, Skeleton } from '#lib/components/ui/index.js';
@@ -19,7 +15,6 @@
 	const account = $derived(auth.state.account);
 	const signedIn = $derived(auth.state.signedIn);
 
-	/** Account data; null while loading. */
 	let remote = $state(
 		/** @type {{ history: Video[], watchLater: Video[], liked: Video[], playlists: Playlist[] } | null} */ (null)
 	);
@@ -43,7 +38,6 @@
 		]).then(([history, watchLater, liked, playlists]) => (remote = { history, watchLater, liked, playlists }));
 	});
 
-	/** This browser's playlists as cards. */
 	const localPlaylists = $derived(
 		local.playlists.map((p) => /** @type {Playlist} */ ({
 			type: 'playlist', id: p.id, title: p.title, author: m.this_device(), authorId: '',
@@ -57,7 +51,6 @@
 		{
 			title: m.history(),
 			href: '/feed/history',
-			// Signed in: the account's history (all devices), else this browser's.
 			videos: signedIn ? (remote?.history.length ? remote.history : remote && local.history.slice(0, SHELF).map((h) => h.video)) : local.history.slice(0, SHELF).map((h) => h.video)
 		},
 		{ title: m.watch_later(), href: '/playlist?list=WL', videos: signedIn ? (remote?.watchLater ?? null) : local.watchLater.slice(0, SHELF) },
@@ -66,7 +59,7 @@
 	const playlists = $derived(signedIn ? (remote ? [...remote.playlists, ...localPlaylists] : null) : localPlaylists);
 </script>
 
-<svelte:head><title>{m.you()} - ViewTube</title></svelte:head>
+<svelte:head><title>{m.you()} • ViewTube</title></svelte:head>
 
 {#snippet shelfHeader(/** @type {string} */ title, /** @type {string} */ href)}
 	<div class="mb-4 flex items-center justify-between">

@@ -1,6 +1,4 @@
 <script>
-	// Segmented like/dislike pill with the dislike count from Return YouTube
-	// Dislike and a like-ratio bar underneath.
 	import { Icon } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { api, post } from '#lib/api.js';

@@ -1,15 +1,11 @@
-// Live streams are HLS. Playlists list absolute googlevideo.com URLs, so we
-// rewrite every URL to go through /api/v1/hls (same-origin, IP-bound URLs).
-
 export const ALLOWED_HOST = /^[\w-]+(\.[\w-]+)*\.googlevideo\.com$/;
 
 /** @param {string} url */
 export const proxied = (url) => `/api/v1/hls?url=${encodeURIComponent(url)}`;
 
 /**
- * Rewrites URL lines and URI="…" attributes of an m3u8 playlist.
  * @param {string} playlist
- * @param {string} base the playlist's own URL (for relative entries)
+ * @param {string} base
  */
 export function rewritePlaylist(playlist, base) {
 	const abs = (/** @type {string} */ u) => new URL(u, base).href;

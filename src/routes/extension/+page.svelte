@@ -27,7 +27,7 @@
 	];
 </script>
 
-<svelte:head><title>{m.ext_title()} - ViewTube</title></svelte:head>
+<svelte:head><title>{m.ext_title()} • ViewTube</title></svelte:head>
 
 <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
 	<header class="flex flex-col items-center gap-4 text-center">

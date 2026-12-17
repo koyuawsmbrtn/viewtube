@@ -1,5 +1,4 @@
 <script>
-	// A top-level comment and its replies, rebuilt into a conversation tree.
 	import { api, post, qs } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Icon, Spinner } from '#lib/components/ui/index.js';
@@ -69,7 +68,7 @@
 		}
 	}
 
-	/** Delete the thread's own comment or one of its replies. @param {import('#lib/api.js').Comment} c */
+	/** @param {import('#lib/api.js').Comment} c */
 	async function remove(c) {
 		try {
 			await api(`/comments/${videoId}`, { method: 'DELETE', body: JSON.stringify({ commentId: c.id }) });

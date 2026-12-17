@@ -22,7 +22,6 @@ function chapters(info) {
 			}));
 		}
 	}
-	// Fallback: "0:00 Intro" style timestamps in the description.
 	const desc = info.secondary_info?.description?.toString() ?? '';
 	const found = [...desc.matchAll(/^\s*\(?((?:\d+:)?\d{1,2}:\d{2})\)?\s*[-–:]?\s*(.+)$/gm)].map(([, t, title]) => ({
 		title: title.trim(),
@@ -79,7 +78,6 @@ export async function GET({ params, url, cookies }) {
 	if (!/^[\w-]{11}$/.test(params.id)) error(400, 'Bad video id');
 	const sid = sessionId(cookies, url);
 	const yt = await clientFor(sid);
-	// Google sign-in: the page is read anonymously, the account's state as the TV app.
 	const tvYt = isTvSession(sid) ? await authedClient(sid).catch(() => null) : null;
 	const [first, state] = /** @type {[any, {liked: boolean, subscribed: boolean} | null]} */ (
 		await Promise.all([yt.getInfo(params.id), tvYt ? tvVideoState(tvYt, params.id).catch(() => null) : null])
@@ -103,7 +101,6 @@ export async function GET({ params, url, cookies }) {
 		{
 			id: params.id,
 			category: b.category ?? '',
-			// YouTube Music track: shown with the music player instead of video.
 			music: b.category === 'Music' && description.includes(AUTO_GENERATED),
 			title: b.title,
 			description,
@@ -122,7 +119,6 @@ export async function GET({ params, url, cookies }) {
 			live: !!b.is_live,
 			keywords: b.keywords ?? [],
 			dash: `/api/v1/manifest/dash/${params.id}`,
-			// Live streams play over HLS (with the chat next to them).
 			hls: b.is_live ? `/api/v1/manifest/hls/${params.id}` : null,
 			upcoming: !!b.is_upcoming,
 			startsAt: b.is_upcoming && b.start_timestamp ? new Date(b.start_timestamp).getTime() : null,

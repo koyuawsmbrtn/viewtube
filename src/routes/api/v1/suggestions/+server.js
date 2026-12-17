@@ -5,9 +5,7 @@ import { bridgeLoggedIn, bridgeFetch } from '#lib/server/bridge.js';
 
 const HOST = 'https://suggestqueries-clients6.youtube.com';
 
-/**
- * @typedef {{ text: string, history: boolean, remove?: string, avatar?: string }} Suggestion
- */
+/** @typedef {{ text: string, history: boolean, remove?: string, avatar?: string }} Suggestion */
 
 /** @param {any} item @returns {Suggestion} */
 function shape(item) {

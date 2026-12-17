@@ -1,5 +1,4 @@
 <script>
-	// "Save video to…": Watch later + the user's playlists, and a new playlist.
 	import { Dialog, Button, Icon } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { api } from '#lib/api.js';

@@ -1,6 +1,3 @@
-// Per-browser sign-in state. The browser only holds a random session id
-// (httpOnly cookie "vt_sid"). Google OAuth tokens / YouTube cookies live on
-// the server in .data/sessions.json (mode 0600) and never go back to the browser.
 import fs from 'node:fs';
 import path from 'node:path';
 

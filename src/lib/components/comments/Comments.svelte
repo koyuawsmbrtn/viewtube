@@ -1,5 +1,4 @@
 <script>
-	// Comment section: count, sort (Top / Newest), composer and the threads.
 	import { api, post, qs, appendUnique } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Menu, MenuItem, Button, InfiniteScroll, Skeleton } from '#lib/components/ui/index.js';

@@ -1,6 +1,5 @@
 import { persisted } from './persisted.svelte.js';
 
-/** What to do when playback reaches a SponsorBlock segment of a category. */
 /** @typedef {'skip' | 'manual' | 'show' | 'off'} SegmentAction */
 
 export const SEGMENT_CATEGORIES = /** @type {const} */ ([
@@ -15,7 +14,6 @@ export const SEGMENT_CATEGORIES = /** @type {const} */ ([
 	'poi_highlight'
 ]);
 
-/** Colours SponsorBlock uses for each category on the progress bar. */
 export const SEGMENT_COLORS = /** @type {Record<string, string>} */ ({
 	sponsor: '#00d400',
 	selfpromo: '#ffff00',
@@ -34,7 +32,7 @@ export const settings = persisted('vt-settings', {
 	showDislikes: true,
 	resumePlayback: true,
 	saveHistory: true,
-	/** @type {'auto' | number} preferred max height */
+	/** @type {'auto' | number} */
 	quality: /** @type {'auto' | number} */ ('auto'),
 	speed: 1,
 	volume: 1,

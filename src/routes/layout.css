@@ -1,13 +1,7 @@
 @import 'tailwindcss';
 
-/* Class-based dark mode: <html class="dark"> is set from the theme setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/*
- * Design tokens. Components only use these semantic colours
- * (bg-page, text-fg-muted, border-line …), never raw palette values,
- * so light and dark themes come for free.
- */
 @theme {
 	--font-sans: 'Roboto', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
 
@@ -83,7 +77,6 @@
 	[role='button']:not(:disabled) {
 		cursor: pointer;
 	}
-	/* No focus outlines or rings anywhere. */
 	*,
 	*:focus,
 	*:focus-visible {

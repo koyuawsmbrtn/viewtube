@@ -1,5 +1,4 @@
 <script>
-	// Horizontally scrolling row of chips with fade + arrow buttons at the edges.
 	import Chip from './Chip.svelte';
 	import IconButton from './IconButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';

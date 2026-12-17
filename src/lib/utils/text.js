@@ -1,6 +1,3 @@
-// Turns plain YouTube text (descriptions, comments) into safe rich segments:
-// links, timestamps (seekable), #hashtags and @mentions.
-
 /**
  * @typedef {{ kind: 'text', text: string }
  *   | { kind: 'link', text: string, href: string, external: boolean }
@@ -22,7 +19,6 @@ function internal(url) {
 			if (u.pathname.startsWith('/shorts/')) return '/watch?v=' + u.pathname.split('/')[2];
 		}
 		if (u.hostname === 'youtu.be') return '/watch?v=' + u.pathname.slice(1) + (u.search ? '&' + u.search.slice(1) : '');
-		// YouTube wraps external links in a redirect.
 		if (u.hostname.endsWith('youtube.com') && u.pathname === '/redirect') return u.searchParams.get('q') ?? url;
 	} catch {}
 	return null;

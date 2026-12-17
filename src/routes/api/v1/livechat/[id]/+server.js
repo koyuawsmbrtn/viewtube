@@ -2,14 +2,10 @@ import { json, error } from '@sveltejs/kit';
 import { clientFor, authedClient, isTvSession } from '#lib/server/yt.js';
 import { sessionId } from '#lib/server/auth.js';
 
-/** ARGB integer → CSS colour. @param {number | undefined} n */
+/** @param {number | undefined} n */
 const argb = (n) => (n == null ? undefined : `#${(n >>> 0).toString(16).padStart(8, '0').slice(2)}`);
 
-/**
- * Message runs → text and emoji. Standard emoji become plain Unicode text so the
- * OS emoji font draws them; only channel-specific (custom) emoji stay images.
- * @param {any} message
- */
+/** @param {any} message */
 function runs(message) {
 	return (message?.runs ?? []).map((/** @type {any} */ r) =>
 		r.emoji && !r.emoji.is_custom
@@ -29,7 +25,7 @@ function badges(author) {
 	});
 }
 
-/** Normalised chat item, or null for things we don't show. @param {any} it */
+/** @param {any} it */
 function item(it) {
 	const base = {
 		id: it.id,
@@ -54,7 +50,6 @@ function item(it) {
 	}
 }
 
-/** Live chat as Server-Sent Events: "chat" (items) and "meta" (viewers…). */
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params, url, cookies, request }) {
 	if (!/^[\w-]{11}$/.test(params.id)) error(400, 'Bad video id');
@@ -108,7 +103,6 @@ export async function GET({ params, url, cookies, request }) {
 	});
 }
 
-/** Send a chat message as the signed-in user. */
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ params, url, cookies, request }) {
 	const sid = sessionId(cookies, url);

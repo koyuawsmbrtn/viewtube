@@ -1,10 +1,4 @@
 <script>
-	// ViewTube's player, mounted by the watch page. Supports what the YouTube
-	// web player does: quality, speed, subtitles (+ auto-translate), audio
-	// tracks, chapters, storyboard previews, theater / PiP / fullscreen,
-	// keyboard shortcuts,
-	// autoplay, loop, sleep timer, stats for nerds — plus
-	// SponsorBlock and a music mode for YouTube Music tracks.
 	import { goto } from '$app/navigation';
 	import { onDestroy, untrack } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -30,17 +24,14 @@
 
 	/** @type {{ startAt?: number }} */
 	let { startAt = 0 } = $props();
-	// startAt is read when a new video loads, not tracked.
 
 	const video = $derived(playback.video);
 	let playerWidth = $state(0);
 
 	/** @type {HTMLDivElement | undefined} */ let root = $state();
 	/** @type {HTMLVideoElement | undefined} */ let media = $state();
-	/** Not reactive on purpose: the engine is an imperative handle. */
 	/** @type {Engine | null} */ let engine = $state.raw(null);
 
-	// Media state
 	let paused = $state(true);
 	let time = $state(0);
 	let duration = $state(0);
@@ -53,7 +44,6 @@
 	let loop = $state(false);
 	let playerHeight = $state(0);
 
-	// Tracks
 	/** @type {import('./engine.js').Quality[]} */ let qualities = $state([]);
 	/** @type {import('./engine.js').AudioOption[]} */ let audioTracks = $state([]);
 	let activeQuality = $state('');
@@ -61,7 +51,6 @@
 	let translateTo = $state('');
 	/** @type {TextTrack | null} */ let textTrack = $state(null);
 
-	// UI state
 	let controlsVisible = $state(true);
 	let settingsOpen = $state(false);
 	let statsOpen = $state(false);
@@ -72,12 +61,10 @@
 	/** @type {number | null} */ let sleepAt = $state(null);
 	let sleepAtEnd = $state(false);
 
-	// Live streams
 	let liveStart = $state(0);
 	let liveEnd = $state(0);
 	let atLiveEdge = $state(true);
 
-	// SponsorBlock
 	/** @type {import('#lib/api.js').Segment[]} */ let segments = $state([]);
 	/** @type {Set<string>} */ let handled = new Set();
 	/** @type {import('#lib/api.js').Segment | null} */ let manualSkip = $state(null);
@@ -98,8 +85,6 @@
 		);
 	});
 
-	// ---------------------------------------------------------------- loading
-
 	let loadedId = '';
 	$effect(() => {
 		const v = video;
@@ -108,8 +93,6 @@
 		load(v, startAt || resumePosition(v.id));
 	});
 
-	// One-minute wall recovery: on a media 403, reload once with a fresh
-	// playback identity from where we are, instead of failing.
 	let wallRetries = 0;
 	const sabrFailed = new Set();
 	let sabrActive = false;
@@ -200,9 +183,7 @@
 
 	onDestroy(() => engine?.destroy());
 
-	// -------------------------------------------------------------- captions
-
-	/** Turn subtitles back on in the user's language if they had them on. @param {import('#lib/api.js').VideoDetails} v */
+	/** @param {import('#lib/api.js').VideoDetails} v */
 	function restoreCaptions(v) {
 		if (!settings.captions.enabled || !v.captions.length) return;
 		const want = settings.captions.lang || getLocale();
@@ -246,8 +227,6 @@
 		showFlash('captions', captionIndex >= 0 ? m.subtitles_on() : m.subtitles_off());
 	}
 
-	// --------------------------------------------------------------- playback
-
 	function togglePlay() {
 		if (!media) return;
 		if (ended) media.currentTime = 0;
@@ -283,7 +262,6 @@
 		activeQuality = engine?.activeQuality() ?? '';
 	}
 
-	// External seek requests (chapters, timestamps in description/comments).
 	$effect(() => {
 		if (playback.seekRequest != null && media) {
 			seek(playback.seekRequest);
@@ -292,7 +270,6 @@
 		}
 	});
 
-	// Mirror for other components.
 	$effect(() => {
 		playback.currentTime = time;
 		playback.paused = paused;
@@ -304,8 +281,6 @@
 			media.muted = settings.muted;
 		}
 	});
-
-	// ------------------------------------------------------------ time update
 
 	let lastSaved = 0;
 	function ontimeupdate() {
@@ -320,7 +295,6 @@
 			return;
 		}
 
-		// SponsorBlock
 		const hit = segmentAt(segments, time, handled);
 		manualSkip = hit?.action === 'manual' ? hit.segment : null;
 		if (hit?.action === 'skip') {
@@ -338,7 +312,6 @@
 			media.muted = inMute || settings.muted;
 		}
 
-		// History / resume every 5 s.
 		if (Math.abs(time - lastSaved) > 5) {
 			lastSaved = time;
 			recordProgress(asItem(video), time, duration);
@@ -387,8 +360,6 @@
 		return names[c]?.() ?? c;
 	}
 
-	// --------------------------------------------------------------- ending
-
 	function onended() {
 		ended = true;
 		if (sleepAtEnd) {
@@ -413,14 +384,12 @@
 		goto(`/watch?v=${playback.playlist.videos[i].id}&list=${playback.playlist.id}&index=${i + 1}`);
 	}
 
-	/** @param {number | null} minutes  -1 = end of video */
+	/** @param {number | null} minutes */
 	function setSleep(minutes) {
 		sleepAtEnd = minutes === -1;
 		sleepAt = minutes && minutes > 0 ? Date.now() + minutes * 60_000 : null;
 		if (minutes) toast(m.sleep_timer_set());
 	}
-
-	// ----------------------------------------------------------- view modes
 
 	async function toggleFullscreen() {
 		if (document.fullscreenElement) await document.exitFullscreen();
@@ -432,8 +401,6 @@
 		if (document.pictureInPictureElement) await document.exitPictureInPicture();
 		else await media.requestPictureInPicture().catch(() => {});
 	}
-
-	// ------------------------------------------------------- controls & input
 
 	/** @type {ReturnType<typeof setTimeout>} */
 	let hideTimer;
@@ -463,7 +430,6 @@
 		const r = /** @type {HTMLDivElement} */ (root).getBoundingClientRect();
 		const x = (e.clientX - r.left) / r.width;
 		if (now - lastTap < 300) {
-			// Double tap / click: seek on the sides (touch), fullscreen otherwise.
 			if (e.pointerType === 'touch' && (x < 0.35 || x > 0.65)) seekBy(x < 0.5 ? -10 : 10);
 			else toggleFullscreen();
 			lastTap = 0;
@@ -510,7 +476,6 @@
 			'?': () => (ui.shortcutsOpen = true)
 		};
 		if (/^[0-9]$/.test(k) && duration) return void (e.preventDefault(), seek((Number(k) / 10) * duration));
-		// Exact key first (Shift+N, <, ?), then case-insensitive letters.
 		const action = actions[k] ?? (k.length === 1 ? actions[k.toLowerCase()] : undefined);
 		if (!action) return;
 		e.preventDefault();
@@ -524,8 +489,6 @@
 		settings.muted = false;
 		showFlash(delta > 0 ? 'volumeUp' : 'volumeDown', `${Math.round(settings.volume * 100)}%`);
 	}
-
-	// --------------------------------------------------------- media session
 
 	/** @param {import('#lib/api.js').VideoDetails} v */
 	function updateMediaSession(v) {
@@ -607,10 +570,8 @@
 				{onended}
 			></video>
 
-			<!-- Click surface -->
 			<div class="absolute inset-0" role="presentation" onpointerup={onsurface}></div>
 
-			<!-- Above the click surface, so its lyrics, Credits tab and scrolling work. -->
 			{#if video.music && media}
 				<MusicStage videoId={video.id} {media} compact={playerWidth < 640} onseek={seek} onbackground={onsurface} />
 			{/if}
@@ -647,7 +608,6 @@
 				<StatsPanel {engine} videoId={video.id} {media} onclose={() => (statsOpen = false)} />
 			{/if}
 
-			<!-- SponsorBlock: manual skip / highlight buttons -->
 			{#if manualSkip}
 				<button
 					type="button"
@@ -662,8 +622,6 @@
 				</button>
 			{/if}
 
-
-			<!-- Settings popup -->
 			{#if settingsOpen}
 				<div class="absolute end-3 bottom-16 z-30">
 					<SettingsPanel
@@ -688,7 +646,6 @@
 				</div>
 			{/if}
 
-			<!-- Right-click menu -->
 			{#if contextMenu}
 				<div class="absolute z-40 w-64 rounded-xl bg-black/90 py-2 text-sm backdrop-blur" style:left="{Math.min(contextMenu.x, (root?.clientWidth ?? 300) - 260)}px" style:top="{Math.min(contextMenu.y, (root?.clientHeight ?? 300) - 220)}px">
 					{#each contextItems as item (item.label)}
@@ -700,7 +657,6 @@
 				</div>
 			{/if}
 
-			<!-- Bottom controls -->
 			<div
 				class={[
 					'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-3 pt-10 transition-opacity duration-200',

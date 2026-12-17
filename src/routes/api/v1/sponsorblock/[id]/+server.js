@@ -1,6 +1,5 @@
 import { json, error } from '@sveltejs/kit';
 
-// SponsorBlock, queried by hash prefix so the API never learns the exact video.
 const CATEGORIES = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'music_offtopic', 'filler'];
 
 /** @type {import('./$types').RequestHandler} */

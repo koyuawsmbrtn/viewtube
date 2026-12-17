@@ -30,7 +30,6 @@ function plain(headers) {
 	return out;
 }
 
-/** @implements {SabrPlayerAdapter} */
 export class ShakaAdapter {
 	/** @type {any} */ #shaka;
 	/** @type {any} */ #player = null;
@@ -63,8 +62,13 @@ export class ShakaAdapter {
 	}
 
 	/**
-	 * @param {Record<string, string>} headers @param {ArrayBuffer | Uint8Array} data @param {number} status
-	 * @param {string} uri @param {string} responseUrl @param {any} request @param {number} type
+	 * @param {Record<string, string>} headers
+	 * @param {ArrayBuffer | Uint8Array} data
+	 * @param {number} status
+	 * @param {string} uri
+	 * @param {string} responseUrl
+	 * @param {any} request
+	 * @param {number} type
 	 */
 	#response(headers, data, status, uri, responseUrl, request, type) {
 		if (status >= 200 && status <= 299 && status !== 202) {
@@ -81,8 +85,12 @@ export class ShakaAdapter {
 	}
 
 	/**
-	 * @param {string} uri @param {any} request @param {number} type @param {any} progress
-	 * @param {any} headersReceived @param {any} config
+	 * @param {string} uri
+	 * @param {any} request
+	 * @param {number} type
+	 * @param {any} progress
+	 * @param {any} headersReceived
+	 * @param {any} config
 	 */
 	#parseRequest(uri, request, type, progress, headersReceived, config) {
 		const headers = new Headers();
@@ -134,8 +142,14 @@ export class ShakaAdapter {
 	}
 
 	/**
-	 * @param {Response} response @param {SabrRequestMetadata} meta @param {string} uri @param {any} request
-	 * @param {number} type @param {any} progress @param {AbortController} controller @param {number} minBytes
+	 * @param {Response} response
+	 * @param {SabrRequestMetadata} meta
+	 * @param {string} uri
+	 * @param {any} request
+	 * @param {number} type
+	 * @param {any} progress
+	 * @param {AbortController} controller
+	 * @param {number} minBytes
 	 */
 	async #ump(response, meta, uri, request, type, progress, controller, minBytes) {
 		let lastTime = Date.now();
@@ -211,8 +225,15 @@ export class ShakaAdapter {
 	}
 
 	/**
-	 * @param {string} uri @param {any} request @param {number} type @param {RequestInit} init @param {AbortController} controller
-	 * @param {{ canceled: boolean, timedOut: boolean }} status @param {any} progress @param {any} headersReceived @param {number} minBytes
+	 * @param {string} uri
+	 * @param {any} request
+	 * @param {number} type
+	 * @param {RequestInit} init
+	 * @param {AbortController} controller
+	 * @param {{ canceled: boolean, timedOut: boolean }} status
+	 * @param {any} progress
+	 * @param {any} headersReceived
+	 * @param {number} minBytes
 	 */
 	async #request(uri, request, type, init, controller, status, progress, headersReceived, minBytes) {
 		const E = this.#shaka.util.Error;

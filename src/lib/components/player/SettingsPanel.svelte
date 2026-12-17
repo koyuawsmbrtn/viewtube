@@ -1,6 +1,4 @@
 <script>
-	// The ⚙ popup: Quality, Playback speed, Subtitles (incl. auto-translate),
-	// Audio track, Sleep timer, Loop … with sub-pages.
 	import { Icon, Toggle } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { settings } from '#lib/state/settings.svelte.js';
@@ -24,7 +22,7 @@
 	 *   onsleep: (minutes: number | null) => void,
 	 *   loop: boolean,
 	 *   music: boolean,
-	 * }}
+	 *   }}
 	 */
 	let {
 		qualities,

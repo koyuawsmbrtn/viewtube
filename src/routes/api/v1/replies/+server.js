@@ -1,7 +1,6 @@
 import { json, error } from '@sveltejs/kit';
 import { fetchReplies, repliesEndpoint, remember, recall } from '#lib/server/yt.js';
 
-/** GET ?thread=<token> loads replies; ?continuation=<token> loads more. */
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url }) {
 	const cont = recall(url.searchParams.get('continuation'));

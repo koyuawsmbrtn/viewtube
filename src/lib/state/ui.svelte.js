@@ -1,11 +1,8 @@
-// App-wide UI state: guide (sidebar), and dialogs that can be opened from anywhere.
-
 export const ui = $state({
-	/** Full guide on wide screens / drawer on small screens. */
 	guideOpen: true,
 	drawerOpen: false,
 	signInOpen: false,
-	/** @type {import('#lib/api.js').Video | null} video for the "Save to…" dialog */
+	/** @type {import('#lib/api.js').Video | null} */
 	saveTarget: null,
 	/** @type {{ id: string, title: string, at: number } | null} */
 	shareTarget: null,

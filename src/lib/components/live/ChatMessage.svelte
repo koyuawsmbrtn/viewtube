@@ -1,6 +1,4 @@
 <script>
-	// One live chat line: regular message, Super Chat / Super Sticker card,
-	// or new-member banner.
 	import { Avatar, Icon } from '#lib/components/ui/index.js';
 
 	/** @type {{ item: import('#lib/api.js').ChatItem }} */

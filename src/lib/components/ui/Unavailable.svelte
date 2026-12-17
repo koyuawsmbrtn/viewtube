@@ -14,7 +14,7 @@
 	 *   channelId?: string,
 	 *   compact?: boolean,
 	 *   onretry?: () => void,
-	 * }}
+	 *   }}
 	 */
 	let { kind = 'other', reason = '', videoId, channelId, compact = false, onretry } = $props();
 

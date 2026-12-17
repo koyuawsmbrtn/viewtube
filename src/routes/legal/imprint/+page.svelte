@@ -1,4 +1,4 @@
-<svelte:head><title>Imprint - ViewTube</title></svelte:head>
+<svelte:head><title>Imprint • ViewTube</title></svelte:head>
 
 <h1>Imprint</h1>
 

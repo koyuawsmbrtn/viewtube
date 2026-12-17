@@ -6,7 +6,6 @@
 		<meta name="text-scale" content="scale" />
 		<meta name="color-scheme" content="light dark" />
 		<script>
-			// Apply the theme before first paint (no white flash in dark mode).
 			try {
 				const t = JSON.parse(localStorage.getItem('vt-settings') || '{}').theme || 'system';
 				if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches))

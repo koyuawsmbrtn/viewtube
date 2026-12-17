@@ -54,11 +54,7 @@ function agentFor(address) {
 	return agent;
 }
 
-/**
- * Gives the visitor's session (or everyone without one) a fresh address
- * within the /64, after YouTube flagged the current one.
- * @param {string | null | undefined} sid
- */
+/** @param {string | null | undefined} sid */
 export function rotate(sid) {
 	if (!state.prefix) return;
 	const key = sid ?? 'anonymous';
@@ -98,7 +94,6 @@ class Router extends Dispatcher {
 	}
 }
 
-/** Learns the server's public IPv6 address from ifconfig.me, assuming a routed /64. */
 async function publicPrefix() {
 	const probe = new Agent({ connect: { family: 6 } });
 	try {

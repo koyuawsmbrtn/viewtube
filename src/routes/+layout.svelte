@@ -26,7 +26,6 @@
 	let width = $state(1400);
 
 	const onWatch = $derived(page.url.pathname === '/watch');
-	// YouTube's breakpoints: full guide ≥ 1312px, icon rail ≥ 792px, else drawer.
 	const guide = $derived(onWatch || width < 792 ? 'drawer' : width >= 1312 && ui.guideOpen ? 'full' : 'mini');
 
 	function toggleGuide() {
@@ -34,7 +33,6 @@
 		else ui.guideOpen = !ui.guideOpen;
 	}
 
-	// Theme: follow the system unless the user picked one.
 	$effect(() => {
 		const media = matchMedia('(prefers-color-scheme: dark)');
 		const apply = () => document.documentElement.classList.toggle('dark', settings.theme === 'dark' || (settings.theme === 'system' && media.matches));
@@ -48,7 +46,6 @@
 		startBridge();
 	});
 
-	// Account data follows the sign-in state (also after signing in or out later).
 	$effect(() => {
 		const signedIn = auth.state.signedIn;
 		untrack(() => {

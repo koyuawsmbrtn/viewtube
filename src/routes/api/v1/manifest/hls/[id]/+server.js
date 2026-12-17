@@ -2,8 +2,6 @@ import { error } from '@sveltejs/kit';
 import { client } from '#lib/server/yt.js';
 import { rewritePlaylist } from '#lib/server/hls.js';
 
-// Live streams: the ANDROID InnerTube client returns an HLS master playlist
-// whose segments download without a PO token.
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params }) {
 	if (!/^[\w-]{11}$/.test(params.id)) error(400, 'Bad video id');

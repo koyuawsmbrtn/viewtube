@@ -8,7 +8,7 @@
 	 *   checked?: boolean,
 	 *   trailing?: string,
 	 *   children: import('svelte').Snippet,
-	 * } & Record<string, any>}
+	 *   } & Record<string, any>}
 	 */
 	let { icon, href, checked, trailing, children, ...rest } = $props();
 	const cls = 'flex w-full items-center gap-4 px-4 py-2 text-start text-sm hover:bg-tint';

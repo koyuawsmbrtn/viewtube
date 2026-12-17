@@ -33,9 +33,8 @@ export function localMatches(prefix, limit = 8) {
 export const isRemoved = (q) => store.removed.includes(key(q));
 
 /**
- * Forget a search here, and in the YouTube account when it came from there.
  * @param {string} q
- * @param {string} [remove] YouTube's delete link for the account history entry
+ * @param {string} [remove]
  */
 export async function forgetSearch(q, remove) {
 	const k = key(q);

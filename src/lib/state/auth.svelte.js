@@ -3,10 +3,7 @@ import { api, post } from '#lib/api.js';
 /** @type {{ state: import('#lib/api.js').AuthState, loaded: boolean }} */
 export const auth = $state({ state: { signedIn: false }, loaded: false });
 
-/**
- * Whether a comment was written by the signed-in account.
- * @param {{ author: string, mine?: boolean }} c
- */
+/** @param {{ author: string, mine?: boolean }} c */
 export function isMine(c) {
 	if (!auth.state.signedIn) return false;
 	if (c.mine) return true;
@@ -21,7 +18,6 @@ export async function refreshAuth() {
 	return auth.state;
 }
 
-/** Starts Google's device sign-in; resolves with the code to show. */
 export async function startGoogleSignIn() {
 	const r = /** @type {{ pending: NonNullable<import('#lib/api.js').AuthState['pending']> }} */ (
 		await post('/auth', { action: 'google' })

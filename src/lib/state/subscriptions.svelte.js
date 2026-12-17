@@ -1,4 +1,3 @@
-// The signed-in account's subscriptions (guide list, live bubbles).
 import { api } from '#lib/api.js';
 
 /**
@@ -52,11 +51,7 @@ async function flush() {
 	}
 }
 
-/**
- * Whether the account follows a channel, as YouTube says; asks in batches
- * for the channels the page shows. Undefined until known.
- * @param {string} id
- */
+/** @param {string} id */
 export function followsChannel(id) {
 	if (id in followed) return followed[id];
 	if (!asked.has(id) && /^UC[\w-]{22}$/.test(id)) {

@@ -1,6 +1,4 @@
 <script>
-	// Modal dialog on top of a dimmed page, using the native <dialog> element
-	// (focus trapping and Escape handling for free).
 	import IconButton from './IconButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -11,7 +9,7 @@
 	 *   width?: string,
 	 *   children: import('svelte').Snippet,
 	 *   actions?: import('svelte').Snippet,
-	 * }}
+	 *   }}
 	 */
 	let { open = $bindable(), title, width = 'max-w-md', children, actions } = $props();
 

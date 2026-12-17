@@ -30,7 +30,6 @@
 	}
 	const liveVideo = $derived(accountSubs.live.find((l) => l.channelId === ch.id)?.videoId || ch.liveVideo || null);
 
-	/** The signed-in account's own channel: no Subscribe, a way to "You" instead. */
 	const own = $derived.by(() => {
 		const mine = auth.state.signedIn ? (auth.state.account?.handle ?? '').replace(/^@/, '').toLowerCase() : '';
 		return !!mine && (ch.handle ?? '').replace(/^@/, '').toLowerCase() === mine;
@@ -58,7 +57,7 @@
 	}
 </script>
 
-<svelte:head><title>{ch.title} - ViewTube</title></svelte:head>
+<svelte:head><title>{ch.title} • ViewTube</title></svelte:head>
 
 <div class="mx-auto max-w-[1284px] px-4 pb-10 sm:px-6">
 	{#if ch.banner}
@@ -100,7 +99,6 @@
 		</div>
 	</header>
 
-	<!-- "More about this channel", as on YouTube. -->
 	<Dialog bind:open={aboutOpen} title={m.about()} width="max-w-xl">
 		<div class="scrollbar-thin max-h-[70dvh] space-y-6 overflow-y-auto pe-1 text-sm">
 			{#if ch.about?.description ?? ch.description}

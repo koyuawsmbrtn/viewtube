@@ -6,7 +6,8 @@ import { coldStartToken, poToken, warmUp } from './botguard.js';
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(''), ms))]).catch(() => '');
 
 /**
- * @param {string} path @param {RequestInit} [init]
+ * @param {string} path
+ * @param {RequestInit} [init]
  */
 async function call(path, init) {
 	const res = await fetch(`/api/v1${path}`, init);
@@ -16,8 +17,6 @@ async function call(path, init) {
 }
 
 /**
- * Prepares SABR playback of a video on a shaka player and returns the
- * manifest to load and the adapter to dispose when done.
  * @param {any} shaka
  * @param {any} player
  * @param {string} videoId
@@ -46,10 +45,7 @@ export async function sabrSession(shaka, player, videoId) {
 	return { manifest, adapter };
 }
 
-/**
- * The live HLS playlist of a stream as issued to this browser.
- * @param {string} videoId
- */
+/** @param {string} videoId */
 export async function liveManifest(videoId) {
 	const info = await call(`/live/${videoId}`);
 	return /** @type {string} */ (info.hls);
@@ -69,11 +65,7 @@ function transform(n) {
 	return p;
 }
 
-/**
- * Shaka response filter that fixes the "n" parameter in YouTube's live
- * playlists, so their segments load straight from Google.
- * @param {any} shaka
- */
+/** @param {any} shaka */
 export function liveFilter(shaka) {
 	const MANIFEST = shaka.net.NetworkingEngine.RequestType.MANIFEST;
 	return async (/** @type {number} */ type, /** @type {any} */ response) => {

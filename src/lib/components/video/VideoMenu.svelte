@@ -1,5 +1,4 @@
 <script>
-	// The ⋮ menu on every video: queue, Watch later, save to playlist, share.
 	import { Menu, MenuItem, IconButton } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { addToWatchLater, removeFromPlaylist } from '#lib/state/library.svelte.js';

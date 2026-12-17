@@ -8,7 +8,6 @@
 	let query = $state('');
 	const entries = $derived(local.history.filter((h) => !query || h.video.title.toLowerCase().includes(query.toLowerCase())));
 
-	/** Group by day like YouTube ("Today", "Yesterday", dates). */
 	const groups = $derived.by(() => {
 		/** @type {Map<string, typeof entries>} */
 		const map = new Map();
@@ -24,7 +23,7 @@
 	});
 </script>
 
-<svelte:head><title>{m.history()} - ViewTube</title></svelte:head>
+<svelte:head><title>{m.history()} • ViewTube</title></svelte:head>
 
 <div class="mx-auto flex max-w-[1284px] flex-col-reverse gap-8 px-4 py-6 sm:px-6 lg:flex-row">
 	<section class="min-w-0 flex-1">

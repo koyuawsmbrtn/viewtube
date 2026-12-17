@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
  *   loggedIn: boolean,
  *   since: number,
  *   end: () => void,
- * }} Link
+ *   }} Link
  */
 
 /** @type {Map<string, Link>} */
@@ -25,7 +25,6 @@ export const bridged = (sid) => !!sid && links.has(sid);
 export const bridgeLoggedIn = (sid) => !!sid && !!links.get(sid)?.loggedIn;
 
 /**
- * Open a link for a browser session; the returned stream carries jobs to it.
  * @param {string} sid
  * @param {boolean} loggedIn
  * @param {() => void} onclose
@@ -54,6 +53,7 @@ export function openLink(sid, loggedIn, onclose) {
 		}
 	};
 	const ping = setInterval(() => link.send('ping', Date.now()), 15_000);
+	console.log(`[bridge] link opened (${loggedIn ? 'signed in' : 'signed out'})`);
 	const stream = new ReadableStream({
 		start(c) {
 			controller = c;
@@ -61,6 +61,7 @@ export function openLink(sid, loggedIn, onclose) {
 			link.send('ready', { loggedIn });
 		},
 		cancel() {
+			console.log('[bridge] link closed by the browser');
 			clearInterval(ping);
 			if (links.get(sid) === link) close(sid, link);
 			onclose();
@@ -70,8 +71,6 @@ export function openLink(sid, loggedIn, onclose) {
 }
 
 /**
- * Sends a job to the browser. When the link drops before the answer comes,
- * the job goes to the link that replaces it, if one opens within a few seconds.
  * @param {string} sid
  * @param {Link} link
  * @param {Job} job
@@ -148,8 +147,18 @@ async function encodeBody(body) {
 }
 
 /**
- * A fetch that runs in the browser of this session through the extension.
- * Requests outside YouTube, or made while no link is open, use the server.
+ * @param {Request} req
+ * @param {string} reason
+ */
+async function fallback(req, reason) {
+	console.warn(`[bridge] ${reason}, sending ${new URL(req.url).pathname} from the server instead`);
+	const headers = new Headers(req.headers);
+	for (const h of ['authorization', 'cookie', 'x-goog-authuser', 'x-origin']) headers.delete(h);
+	const body = req.body ? await req.clone().arrayBuffer() : undefined;
+	return fetch(req.url, { method: req.method, headers, body });
+}
+
+/**
  * @param {string} sid
  * @returns {typeof fetch}
  */
@@ -157,7 +166,8 @@ export function bridgeFetch(sid) {
 	return async (input, init = {}) => {
 		const req = input instanceof Request ? input : new Request(input, init);
 		const link = links.get(sid);
-		if (!link || !ALLOWED.test(req.url)) return fetch(req);
+		if (!ALLOWED.test(req.url)) return fetch(req);
+		if (!link) return fallback(req, 'no browser link');
 		const text = init.body ?? (req.body ? await req.clone().text() : null);
 		/** @type {Record<string, string>} */
 		const headers = {};
@@ -174,8 +184,9 @@ export function bridgeFetch(sid) {
 			auth: link.loggedIn && (!name || WEB_CLIENTS.has(name))
 		};
 		const got = await relay(sid, link, job).catch(() => null);
-		if (!got) return fetch(req);
+		if (!got) return fallback(req, 'the browser did not answer');
 		const a = got;
+		if (a.status >= 400) console.warn(`[bridge] YouTube answered ${a.status} through the browser for ${new URL(req.url).pathname}: ${Buffer.from(a.body ?? '', 'base64').toString('utf8').slice(0, 300)}`);
 		const h = new Headers(a.headers);
 		h.delete('content-encoding');
 		h.delete('content-length');

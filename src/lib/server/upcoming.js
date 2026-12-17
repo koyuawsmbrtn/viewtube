@@ -5,8 +5,7 @@ export function reminderParams(id) {
 }
 
 /**
- * Whether the signed in web account has a reminder set for a scheduled stream.
- * @param {any} yt a client signed in through the browser bridge
+ * @param {any} yt
  * @param {string} id
  * @returns {Promise<boolean | null>}
  */

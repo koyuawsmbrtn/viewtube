@@ -11,7 +11,7 @@
 				['j / l', m.sc_seek_10()],
 				['← / →', m.sc_seek_5()],
 				[', / .', m.sc_frame()],
-				['0 – 9', m.sc_percent()],
+				['0 … 9', m.sc_percent()],
 				['Shift + N / P', m.sc_next_prev()],
 				['< / >', m.sc_speed()]
 			]

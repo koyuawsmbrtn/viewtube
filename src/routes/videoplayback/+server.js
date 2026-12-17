@@ -1,8 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { reroll, WALL_BYTES } from '#lib/server/playback.js';
 
-// Media proxy for googlevideo.com. Stream URLs are bound to the server's IP,
-// and proxying keeps the browser from talking to Google at all.
 const ALLOWED = /^[\w-]+\.googlevideo\.com$/;
 const PASS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'last-modified'];
 
@@ -21,18 +19,15 @@ export async function GET({ url, request }) {
 	let r;
 	try {
 		r = await fetch(target, { headers, redirect: 'manual', signal: request.signal });
-		// googlevideo sometimes redirects to another edge server.
 		for (let i = 0; i < 3 && r.status >= 300 && r.status < 400; i++) {
 			const loc = r.headers.get('location');
 			if (!loc || !ALLOWED.test(new URL(loc).host)) break;
 			r = await fetch(loc, { headers, redirect: 'manual', signal: request.signal });
 		}
 	} catch (e) {
-		// The player cancels chunk requests when seeking: nothing went wrong.
 		if (request.signal.aborted) return new Response(null, { status: 499 });
 		error(502, /** @type {Error} */ (e).message);
 	}
-	// A 403 past the free first megabyte means this identity is walled.
 	const start = Number(/bytes=(\d+)/.exec(range ?? '')?.[1] ?? url.searchParams.get('range')?.split('-')[0] ?? 0);
 	if (r.status === 403 && start > WALL_BYTES) reroll();
 

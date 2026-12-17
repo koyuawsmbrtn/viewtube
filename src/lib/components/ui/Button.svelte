@@ -1,5 +1,4 @@
 <script>
-	// The pill button used everywhere: Subscribe, Like, Share, Save, Sign in …
 	import Icon from './Icon.svelte';
 
 	/**
@@ -11,7 +10,7 @@
 	 *   href?: string,
 	 *   class?: string,
 	 *   children?: import('svelte').Snippet,
-	 * } & Record<string, any>}
+	 *   } & Record<string, any>}
 	 */
 	let { variant = 'tonal', size = 'md', icon, iconFlip = false, href, class: cls = '', children, ...rest } = $props();
 

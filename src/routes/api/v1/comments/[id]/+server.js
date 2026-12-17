@@ -11,7 +11,6 @@ function shape(page, yt) {
 			.filter((/** @type {any} */ t) => t.comment)
 			.map((/** @type {any} */ t) => ({
 				...normalizeComment(t.comment),
-				// Token for loading replies / replying to this thread.
 				thread: remember({ thread: t, yt })
 			})),
 		continuation: page.has_continuation ? remember({ page, yt }) : null
@@ -27,7 +26,6 @@ export async function GET({ params, url, cookies }) {
 		return json(shape(await prev.page.getContinuation(), prev.yt));
 	}
 	if (!/^[\w-]{11}$/.test(params.id)) error(400, 'Bad video id');
-	// Fetch with the signed-in client when possible, so replies can be posted.
 	const yt = await clientFor(sessionId(cookies, url));
 	const sort = url.searchParams.get('sort') === 'new' ? 'NEWEST_FIRST' : 'TOP_COMMENTS';
 	try {
@@ -39,7 +37,6 @@ export async function GET({ params, url, cookies }) {
 	}
 }
 
-/** Post a comment, or a reply when `thread` is given. */
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ params, url, cookies, request }) {
 	const yt = await authedClient(sessionId(cookies, url));
@@ -52,8 +49,6 @@ export async function POST({ params, url, cookies, request }) {
 		if (thread) {
 			const t = recall(thread);
 			if (!t) error(410, 'Comment thread expired, reload comments');
-			// The thread may have been loaded anonymously: send the reply
-			// endpoint with the signed-in client instead of the thread's own.
 			const endpoint = t.thread.comment?.reply_command?.dialog?.reply_button?.endpoint;
 			res = endpoint ? await endpoint.call(yt.actions, { commentText: text.trim() }) : await t.thread.comment.reply(text.trim());
 		} else {
@@ -64,11 +59,9 @@ export async function POST({ params, url, cookies, request }) {
 		if (/** @type {any} */ (e)?.status) throw e;
 		error(502, 'YouTube rejected the comment: ' + /** @type {Error} */ (e).message);
 	}
-	// The real id lets the new comment be deleted right away.
 	return json({ ok: true, id: createdCommentId(res) });
 }
 
-/** Delete one of the account's own comments. */
 /** @type {import('./$types').RequestHandler} */
 export async function DELETE({ params, url, cookies, request }) {
 	const yt = await authedClient(sessionId(cookies, url));

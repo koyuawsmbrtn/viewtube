@@ -11,7 +11,6 @@ let source = null;
 let settle = () => {};
 const settledPromise = new Promise((r) => (settle = () => r(undefined)));
 
-/** Resolves once the extension is connected, or as soon as it is clear there is none. */
 export function bridgeSettled() {
 	return settledPromise;
 }
@@ -23,12 +22,7 @@ let leader = false;
 let claiming = false;
 let wanted = false;
 
-/**
- * Only one tab per browser keeps the bridge open: the server holds one link
- * per session, so several tabs would keep replacing each other's link, and
- * every open stream also uses up one of the browser's few connections per host.
- * @param {boolean} loggedIn
- */
+/** @param {boolean} loggedIn */
 function claim(loggedIn) {
 	wanted = loggedIn;
 	if (leader) return connect(loggedIn);
@@ -93,11 +87,7 @@ async function onMessage(e) {
 /** @type {((alive: boolean) => void)[]} */
 const waiting = [];
 
-/**
- * Asks the extension whether it is still installed; if it does not answer,
- * the page stops treating it as connected.
- * @param {number} [ms]
- */
+/** @param {number} [ms] */
 export function checkExtension(ms = 800) {
 	if (!browser) return Promise.resolve(false);
 	startBridge();

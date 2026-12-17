@@ -1,5 +1,4 @@
 <script>
-	// Title, channel row with Subscribe, and the action buttons under the player.
 	import { Avatar, IconButton, Icon } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { addToWatchLater, isInWatchLater } from '#lib/state/library.svelte.js';

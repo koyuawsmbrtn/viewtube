@@ -6,9 +6,6 @@ import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { region, parseDuration } from '#lib/server/yt.js';
 
-// YouTube retired its Trending page in 2025. Signed out, we compute our own
-// per-country trending: this week's most viewed uploads for a few topics,
-// searched in the user's language and region, interleaved.
 const CHIPS = ['all', 'music', 'gaming', 'news', 'sports', 'movies', 'podcasts', 'learning', 'comedy', 'cooking'];
 /** @type {Record<string, () => string>} */
 const TOPIC_QUERY = {
@@ -27,7 +24,7 @@ const ALL_MIX = ['music', 'gaming', 'news', 'sports', 'movies', 'comedy'];
 /** @type {Map<string, { at: number, value: any }>} */
 const trendingCache = new Map();
 
-/** Shorts (≤ 1 min) and live streams are kept out of trending. @param {any} v */
+/** @param {any} v */
 const notShortOrLive = (v) => v.type === 'video' && !v.live && (!v.duration || parseDuration(v.duration) > 60);
 
 /** @param {string} topic */
@@ -60,7 +57,7 @@ async function trending(chip) {
 const unescape = (s) =>
 	s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
-/** Latest uploads of one channel from its public RSS feed. @param {string} id */
+/** @param {string} id */
 async function rss(id) {
 	const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`).catch(() => null);
 	if (!r?.ok) return [];
@@ -84,15 +81,10 @@ async function rss(id) {
 	});
 }
 
-/**
- * type=home           personalised home feed (signed in) / popular picks
- * type=subscriptions  signed in: YouTube's feed; else ?channels=a,b,c via RSS
- * @type {import('./$types').RequestHandler}
- */
+/** @type {import('./$types').RequestHandler} */
 export async function GET({ url, cookies }) {
 	const sid = sessionId(cookies, url);
 	const token = url.searchParams.get('continuation');
-	// Pages of a Google (TV) sign-in feed carry YouTube's own token, prefixed.
 	if (token?.startsWith('tv:')) {
 		const yt = await authedClient(sid);
 		if (!yt) error(401, 'Not signed in');
@@ -109,10 +101,6 @@ export async function GET({ url, cookies }) {
 	const type = url.searchParams.get('type') ?? 'home';
 	const yt = await authedClient(sid).catch(() => null);
 
-	// Google sign-in: personal feeds come from the TV app's surfaces. The TV
-	// home has no topic chips, so they are built from what the account has:
-	// recent uploads (subscriptions), watched (history), live subscriptions,
-	// then the usual topics.
 	if (yt && isTvSession(sid)) {
 		if (type === 'subscriptions') {
 			const page = await tvBrowse(yt, { browseId: 'FEsubscriptions' }).catch(() => null);

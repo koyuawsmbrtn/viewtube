@@ -5,7 +5,6 @@ import { sessionId } from '#lib/server/auth.js';
 
 const ID = /^(WL|LL|[\w-]{10,64})$/;
 
-/** A playlist, including the private "WL" (Watch later) and "LL" (Liked) ones. */
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params, url, cookies }) {
 	const token = url.searchParams.get('continuation');
@@ -26,10 +25,7 @@ export async function GET({ params, url, cookies }) {
 	if ((params.id === 'WL' || params.id === 'LL') && !(await authedClient(sid).catch(() => null))) {
 		error(401, 'Sign in to see this playlist');
 	}
-	// Google sign-in: the account's own (and private) playlists via the TV app.
 	const tvYt = isTvSession(sid) ? await authedClient(sid) : null;
-	// Only the account's own lists: WL, LL and private "PL…" playlists. Mixes
-	// ("RD…") and public playlists are read anonymously.
 	const own = params.id === 'WL' || params.id === 'LL' || (params.id.startsWith('PL') && !(await isPublic(params.id)));
 	const data = tvYt && own ? await tvRequest(tvYt, '/browse', { browseId: `VL${params.id}` }).catch(() => null) : null;
 	if (data) {
@@ -49,8 +45,6 @@ export async function GET({ params, url, cookies }) {
 			continuation: continuation && `tv:${continuation}`
 		});
 	}
-	// Mixes ("RD…") have no playlist page; YouTube only serves them as the
-	// panel beside a video.
 	if (params.id.startsWith('RD')) return json(await mix(params.id, url.searchParams.get('v')));
 
 	const yt = await clientFor(sid);
@@ -75,8 +69,8 @@ export async function GET({ params, url, cookies }) {
 const txt = (t) => t?.simpleText ?? t?.runs?.map((/** @type {any} */ r) => r.text).join('') ?? '';
 
 /**
- * A mix, read from the watch-next panel.
- * @param {string} id @param {string | null} videoId the video the mix was opened from
+ * @param {string} id
+ * @param {string | null} videoId
  */
 async function mix(id, videoId) {
 	const yt = await clientFor(undefined);
@@ -127,7 +121,7 @@ async function mix(id, videoId) {
 	};
 }
 
-/** Whether the anonymous client can open the playlist. @param {string} id */
+/** @param {string} id */
 async function isPublic(id) {
 	try {
 		const yt = await clientFor(undefined);
@@ -137,7 +131,6 @@ async function isPublic(id) {
 	}
 }
 
-/** { action: 'add' | 'remove', videoId } on one of the user's playlists. */
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ params, url, cookies, request }) {
 	const yt = await authedClient(sessionId(cookies, url));

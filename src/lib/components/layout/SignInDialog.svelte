@@ -1,7 +1,4 @@
 <script>
-	// "Sign in with Google" using Google's device flow (enter a code at
-	// google.com/device — the way TVs sign in), so ViewTube never sees your
-	// password and needs no API key. Cookie sign-in is offered as a fallback.
 	import { Dialog, Button, Spinner, Icon } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { ui } from '#lib/state/ui.svelte.js';
@@ -17,7 +14,6 @@
 	let cookie = $state('');
 	const pending = $derived(auth.state.pending);
 
-	// Poll while the user enters the code on their phone / other tab.
 	$effect(() => {
 		if (step !== 'code' || !ui.signInOpen) return;
 		const t = setInterval(async () => {

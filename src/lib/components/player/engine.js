@@ -1,6 +1,3 @@
-// Streaming engine: shaka-player (DASH over Media Source Extensions) without
-// its UI. The player UI is ours; this module just exposes what it needs.
-
 /**
  * @typedef {{ height: number, label: string, fps: number }} Quality
  * @typedef {{ id: string, label: string, language: string, active: boolean }} AudioOption
@@ -78,7 +75,7 @@ export class Engine {
 		if (opts.maxHeight && opts.maxHeight !== 'auto') this.setQuality(opts.maxHeight);
 	}
 
-	/** Distinct resolutions, best first. @returns {Quality[]} */
+	/** @returns {Quality[]} */
 	qualities() {
 		if (!this.#player) return [];
 		/** @type {Map<number, Quality>} */
@@ -101,26 +98,23 @@ export class Engine {
 		this.#player.configure({ abr: { enabled: false } });
 		const tracks = this.#player.getVariantTracks();
 		const audio = tracks.find((/** @type {any} */ t) => t.active)?.audioId;
-		// Highest bitrate at this height, keeping the current audio track.
 		const pick = tracks
 			.filter((/** @type {any} */ t) => t.height === height && (audio == null || t.audioId === audio))
 			.sort((/** @type {any} */ a, /** @type {any} */ b) => b.bandwidth - a.bandwidth)[0];
 		if (pick) this.#player.selectVariantTrack(pick, true);
 	}
 
-	/** Lowest video rendition, used by the music player (only audio matters). */
 	preferLowestVideo() {
 		const q = this.qualities();
 		if (q.length) this.setQuality(q[q.length - 1].height);
 	}
 
-	/** Current resolution, e.g. "1080p60". */
 	activeQuality() {
 		const t = this.#player?.getVariantTracks().find((/** @type {any} */ t) => t.active);
 		return t?.height ? `${t.height}p${Math.round(t.frameRate ?? 30) > 30 ? Math.round(t.frameRate) : ''}` : '';
 	}
 
-	/** Dubbed / original / descriptive audio tracks. @returns {AudioOption[]} */
+	/** @returns {AudioOption[]} */
 	audioTracks() {
 		if (!this.#player) return [];
 		return this.#player.getAudioTracks().map((/** @type {any} */ t, /** @type {number} */ i) => ({
@@ -131,7 +125,6 @@ export class Engine {
 		}));
 	}
 
-	/** Start on the original audio (DASH role "main"), not a dub. */
 	#preferOriginalAudio() {
 		const tracks = this.#player?.getAudioTracks() ?? [];
 		if (tracks.length < 2) return;
@@ -146,7 +139,6 @@ export class Engine {
 		if (t) this.#player.selectAudioTrack(t);
 	}
 
-	/** Numbers for "Stats for nerds". */
 	stats() {
 		const s = this.#player?.getStats();
 		const active = this.#player?.getVariantTracks().find((/** @type {any} */ t) => t.active);
@@ -163,12 +155,10 @@ export class Engine {
 			: null;
 	}
 
-	/** DVR window of a live stream, in media time. */
 	seekRange() {
 		return this.#player?.seekRange() ?? { start: 0, end: 0 };
 	}
 
-	/** Whether playback is (within a few seconds of) the live edge. */
 	atLiveEdge() {
 		const { end } = this.seekRange();
 		return end - this.#video.currentTime < 12;
@@ -195,8 +185,6 @@ export class Engine {
 }
 
 /**
- * A shaka error as a readable Error. HTTP failures (1001) carry the status
- * and our server's JSON answer, whose message is YouTube's own reason.
  * @param {any} e
  * @returns {Error & { status?: number }}
  */

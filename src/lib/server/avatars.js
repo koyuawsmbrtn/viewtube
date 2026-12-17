@@ -1,11 +1,8 @@
-// Channel pictures for items that arrive without one (the TV client used for
-// Google sign-ins sends none, and its home tiles not even a channel id).
-// Looked up anonymously, a few at a time, and cached for the process.
 import { client } from '#lib/server/yt.js';
 
-/** channel id → avatar url ('' when there is none). @type {Map<string, string>} */
+/** @type {Map<string, string>} */
 const channels = new Map();
-/** video id → owner. @type {Map<string, { channelId: string, avatar: string }>} */
+/** @type {Map<string, { channelId: string, avatar: string }>} */
 const videos = new Map();
 const MAX_CACHE = 20_000;
 
@@ -19,8 +16,10 @@ function put(map, key, value) {
 const https = (url) => (url?.startsWith('//') ? `https:${url}` : (url ?? ''));
 
 /**
- * Run `fn` over `items`, at most `limit` at a time.
- * @template T @param {T[]} items @param {number} limit @param {(item: T) => Promise<void>} fn
+ * @template T
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T) => Promise<void>} fn
  */
 async function pool(items, limit, fn) {
 	let i = 0;

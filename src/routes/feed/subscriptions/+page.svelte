@@ -1,6 +1,4 @@
 <script>
-	// Signed in: YouTube's subscription feed. Signed out: newest uploads of
-	// locally subscribed channels (from their public RSS feeds).
 	import { api, qs, appendUnique } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { InfiniteScroll, Avatar } from '#lib/components/ui/index.js';
@@ -30,7 +28,7 @@
 	}
 </script>
 
-<svelte:head><title>{m.subscriptions()} - ViewTube</title></svelte:head>
+<svelte:head><title>{m.subscriptions()} • ViewTube</title></svelte:head>
 
 <div class="mx-auto max-w-[2200px] px-4 py-6 sm:px-6">
 	{#if !auth.state.signedIn && local.subscriptions.length}

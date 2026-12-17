@@ -1,6 +1,4 @@
 <script>
-	// Seek bar: chapters as separate sections, SponsorBlock segments,
-	// buffered range, and a hover preview with storyboard frame + chapter.
 	import { clock } from '#lib/utils/format.js';
 	import { SEGMENT_COLORS } from '#lib/state/settings.svelte.js';
 
@@ -14,19 +12,18 @@
 	 *   storyboard: import('#lib/api.js').Storyboard | null,
 	 *   onseek: (time: number) => void,
 	 *   onscrubbing: (scrubbing: boolean) => void,
-	 * }}
+	 *   }}
 	 */
 	let { duration, time, buffered, chapters, segments, storyboard, onseek, onscrubbing } = $props();
 
 	/** @type {HTMLDivElement | undefined} */
 	let bar = $state();
-	/** @type {number | null} hovered time */
+	/** @type {number | null} */
 	let hover = $state(null);
 	let hoverX = $state(0);
 	let dragging = $state(false);
 	let barWidth = $state(0);
 
-	// Chapter sections (one section spanning everything when there are none).
 	const sections = $derived(
 		(chapters.length ? chapters : [{ title: '', start: 0, thumbnail: '' }]).map((c, i, all) => ({
 			...c,
@@ -68,7 +65,7 @@
 		onseek(timeAt(e));
 	}
 
-	/** Storyboard frame for a time: CSS background for the sprite sheet. @param {number} t */
+	/** @param {number} t */
 	function frame(t) {
 		const sb = storyboard;
 		if (!sb) return null;
@@ -92,7 +89,6 @@
 
 	/** @param {number} t */
 	const pct = (t) => (duration ? (t / duration) * 100 : 0);
-	/** fraction of [a, b] covered by value v. */
 	const fill = (/** @type {number} */ v, /** @type {number} */ a, /** @type {number} */ b) => Math.min(Math.max((v - a) / (b - a), 0), 1) * 100;
 </script>
 
@@ -111,7 +107,6 @@
 	onpointerup={up}
 	onpointerleave={() => !dragging && (hover = null)}
 >
-	<!-- Sections -->
 	<div class="relative flex h-[3px] w-full gap-0.5 transition-all group-hover/bar:h-[5px]">
 		{#each sections as s, i (i)}
 			{@const hovered = hoverChapter === s && chapters.length > 1}
@@ -126,7 +121,6 @@
 				<div class="bg-accent absolute inset-y-0 start-0" style:width="{fill(time, s.start, s.end)}%"></div>
 			</div>
 		{/each}
-		<!-- SponsorBlock segments sit on top of the sections -->
 		{#each segments as seg (seg.uuid)}
 			{#if seg.action === 'poi'}
 				<div class="absolute -inset-y-px w-1 rounded-sm" style:inset-inline-start="{pct(seg.start)}%" style:background={SEGMENT_COLORS.poi_highlight}></div>
@@ -141,14 +135,12 @@
 		{/each}
 	</div>
 
-	<!-- Scrubber knob -->
 	<div
 		class="bg-accent pointer-events-none absolute size-3.5 -translate-x-1/2 scale-0 rounded-full transition-transform group-hover/bar:scale-100 rtl:translate-x-1/2"
 		class:scale-100={dragging}
 		style:inset-inline-start="{pct(time)}%"
 	></div>
 
-	<!-- Hover preview -->
 	{#if hover != null}
 		<div class="pointer-events-none absolute bottom-6 flex -translate-x-1/2 flex-col items-center gap-1" style:left="{tooltipX}px">
 			{#if preview}

@@ -1,6 +1,4 @@
 <script>
-	// Renders the active subtitle cues YouTube-style (we hide the browser's own
-	// rendering so size/background follow the settings and controls).
 	import { settings } from '#lib/state/settings.svelte.js';
 
 	/** @type {{ track: TextTrack | null, raised: boolean, playerHeight: number }} */

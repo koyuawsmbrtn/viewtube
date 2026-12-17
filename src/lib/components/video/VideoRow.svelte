@@ -1,6 +1,5 @@
 <script>
 	import { avatarFor, channelHrefFor } from '#lib/state/avatars.svelte.js';
-	// Horizontal layout for search results, related videos and playlists.
 	import { Avatar, RichText } from '#lib/components/ui/index.js';
 	import { ago } from '#lib/utils/format.js';
 	import Thumbnail from './Thumbnail.svelte';
@@ -13,7 +12,7 @@
 	 *   href?: string,
 	 *   playlistId?: string,
 	 *   onremoved?: () => void,
-	 * }}
+	 *   }}
 	 */
 	let { video, size = 'large', href, playlistId, onremoved } = $props();
 	const link = $derived(href ?? `/watch?v=${video.id}`);

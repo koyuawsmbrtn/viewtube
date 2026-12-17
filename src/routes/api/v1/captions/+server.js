@@ -1,6 +1,5 @@
 import { error } from '@sveltejs/kit';
 
-// Caption proxy: /api/v1/captions?url=<timedtext url>&tlang=<auto-translate to>
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url, fetch }) {
 	const src = new URL(url.searchParams.get('url') ?? '', 'https://invalid');

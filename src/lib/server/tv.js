@@ -1,27 +1,16 @@
-// Signed-in requests for "Sign in with Google" sessions.
-//
-// That sign-in is YouTube's TV device flow, and YouTube only accepts its
-// OAuth tokens from the TV client: the web, mobile and app clients answer
-// HTTP 400. youtubei.js's convenience methods (getHomeFeed, getPlaylist …)
-// all parse web responses, so personal data is fetched here as the TV app and
-// its "tile" responses are turned into our usual items. Writes (like,
-// subscribe, playlists, comments) go through youtubei.js as usual: the signed-in
-// client is created with the TV client type (see authedClient). Everything
-// that is not personal (video pages, comments, search, channels) uses the
-// anonymous client instead.
-
 import { withoutBlocked } from './blocklist.js';
 
 /** @typedef {import('youtubei.js').Innertube} Innertube */
 /** @typedef {import('#lib/api.js').Video} Video */
 /** @typedef {import('#lib/api.js').Playlist} Playlist */
 
-/** Text from a { simpleText } or { runs } object. @param {any} t @returns {string} */
+/** @param {any} t @returns {string} */
 const text = (t) => t?.simpleText ?? t?.runs?.map((/** @type {any} */ r) => r.text).join('') ?? t?.content ?? '';
 
 /**
- * Depth-first search for every value stored under `key`, with its path.
- * @param {any} node @param {string} key @param {string} [path]
+ * @param {any} node
+ * @param {string} key
+ * @param {string} [path]
  * @returns {Generator<[string, any]>}
  */
 function* find(node, key, path = '') {
@@ -39,7 +28,6 @@ function* find(node, key, path = '') {
 function fromTile(tile) {
 	const meta = tile.metadata?.tileMetadataRenderer ?? {};
 	const lines = (meta.lines ?? []).map((/** @type {any} */ l) => l.lineRenderer?.items ?? []);
-	// Ads ("Sponsored") come as ordinary tiles with an ad badge: never shown.
 	if (JSON.stringify(lines).includes('adBadgeViewModel')) return null;
 	const lineTexts = lines.map((/** @type {any[]} */ items) =>
 		items.map((i) => text(i.lineItemRenderer?.text)).filter((s) => s && s !== '•')
@@ -53,7 +41,7 @@ function fromTile(tile) {
 	const authorId = [...find(tile, 'browseEndpoint')].map(([, b]) => b.browseId).find((id) => /^UC/.test(id ?? '')) ?? '';
 
 	if (tile.contentType === 'TILE_CONTENT_TYPE_PLAYLIST') {
-		if (tile.contentId === 'YS') return null; // "Saved Shorts": no Shorts here
+		if (tile.contentId === 'YS') return null;
 		const count = overlays.map((/** @type {any} */ o) => text(o.thumbnailOverlayBottomPanelRenderer?.text ?? o.thumbnailOverlayTimeStatusRenderer?.text)).find(Boolean) ?? '';
 		return { type: 'playlist', id: tile.contentId, title, author, authorId, thumbnail, videoCount: count, mix: false };
 	}
@@ -83,7 +71,6 @@ function fromTile(tile) {
 }
 
 /**
- * Items and the next page's token from a TV browse response.
  * @param {any} data
  * @returns {{ items: (Video | Playlist)[], continuation: string | null }}
  */
@@ -98,8 +85,6 @@ export function parseTv(data) {
 			items.push(item);
 		}
 	}
-	// The outermost continuation pages the whole list; ones inside horizontal
-	// shelves only scroll that shelf sideways.
 	const conts = [...find(data, 'nextContinuationData')].filter(([p]) => !p.includes('horizontalListRenderer'));
 	conts.sort((a, b) => a[0].length - b[0].length);
 	return { items: withoutBlocked(items), continuation: conts[0]?.[1]?.continuation ?? null };
@@ -112,17 +97,16 @@ export async function tvRequest(yt, endpoint = '/browse', payload = {}) {
 }
 
 /**
- * One page of a TV browse surface (FEwhat_to_watch, FEsubscriptions, VLWL …).
- * @param {Innertube} yt @param {{ browseId?: string, continuation?: string | null }} q
+ * @param {Innertube} yt
+ * @param {{ browseId?: string, continuation?: string | null }} q
  */
 export async function tvBrowse(yt, { browseId, continuation }) {
 	return parseTv(await tvRequest(yt, '/browse', continuation ? { continuation } : { browseId }));
 }
 
 /**
- * Whether the account liked the video / is subscribed to its channel, from
- * the TV watch-next response.
- * @param {Innertube} yt @param {string} videoId
+ * @param {Innertube} yt
+ * @param {string} videoId
  */
 export async function tvVideoState(yt, videoId) {
 	const data = await tvRequest(yt, '/next', { videoId });
@@ -131,13 +115,11 @@ export async function tvVideoState(yt, videoId) {
 	return { liked: like === 'LIKE', subscribed: !!sub };
 }
 
-/** Per session, so the guide list and live bubbles don't refetch every page. */
 /** @type {Map<string, { at: number, value: Awaited<ReturnType<typeof tvSubscriptions>> }>} */
 const subsCache = new Map();
 const SUBS_TTL = 5 * 60_000;
 
 /**
- * Subscriptions, cached per session and source.
  * @param {any} yt
  * @param {string} sid
  * @param {(yt: any) => Promise<Awaited<ReturnType<typeof tvSubscriptions>>>} [load]
@@ -151,16 +133,12 @@ export async function cachedSubscriptions(yt, sid, load = tvSubscriptions) {
 	return value;
 }
 
-/** Drop the cached list after (un)subscribing. @param {string} sid */
+/** @param {string} sid */
 export const forgetSubscriptions = (sid) => {
 	for (const k of subsCache.keys()) if (k.startsWith(`${sid}:`)) subsCache.delete(k);
 };
 
-/**
- * The account's subscriptions (from the TV subscriptions page's channel
- * tabs, in YouTube's own order) and which of them are live right now.
- * @param {Innertube} yt
- */
+/** @param {Innertube} yt */
 export async function tvSubscriptions(yt) {
 	const data = await tvRequest(yt, '/browse', { browseId: 'FEsubscriptions' });
 	/** @type {{ id: string, title: string, thumbnail: string, new: boolean }[]} */
@@ -170,7 +148,6 @@ export async function tvSubscriptions(yt) {
 			const tab = t.tabRenderer;
 			const params = tab?.endpoint?.browseEndpoint?.params;
 			if (!params || !tab.thumbnail) continue;
-			// params is a small protobuf that carries the channel id as text.
 			const raw = Buffer.from(decodeURIComponent(params), 'base64').toString('latin1');
 			const id = /UC[\w-]{22}/.exec(raw)?.[0];
 			if (!id) continue;
@@ -199,12 +176,6 @@ export async function tvSubscriptions(yt) {
 	return { channels, live };
 }
 
-// ---------------------------------------------------------------------------
-// Comment writes with the TV sign-in. The TV comment views carry no action
-// params, so they are built here in the layout YouTube's own clients send
-// (as NewTube/MediaServiceCore do; tested there on a test account).
-
-/** Minimal protobuf writer: varints and strings, in the order written. */
 class Proto {
 	/** @type {number[]} */
 	bytes = [];
@@ -230,16 +201,13 @@ class Proto {
 		this.bytes.push(...utf8);
 		return this;
 	}
-	/** Standard base64, URL-encoded, as YouTube's clients send it. */
 	encode() {
 		return encodeURIComponent(Buffer.from(this.bytes).toString('base64'));
 	}
 }
 
 /**
- * Delete one of the account's comments (a reply's id is "parentId.replyId").
- * Resolves true only when YouTube's answer names the removed comment.
- * @param {any} yt signed-in TV client
+ * @param {any} yt
  * @param {string} videoId
  * @param {string} commentId
  */
@@ -250,7 +218,6 @@ export async function tvDeleteComment(yt, videoId, commentId) {
 }
 
 /**
- * The id of the comment YouTube just created, from its answer.
  * @param {any} res
  * @returns {string}
  */
@@ -263,7 +230,6 @@ const followCache = new Map();
 const FOLLOW_TTL = 10 * 60_000;
 
 /**
- * Whether the account follows each channel, read from the TV channel page.
  * @param {any} yt
  * @param {string} sid
  * @param {string[]} ids
@@ -296,7 +262,7 @@ export async function tvSubscribed(yt, sid, ids) {
 	return out;
 }
 
-/** Remember a change made here, so the next check agrees at once. @param {string} sid @param {string} id @param {boolean} value */
+/** @param {string} sid @param {string} id @param {boolean} value */
 export function rememberSubscribed(sid, id, value) {
 	followCache.set(`${sid}:${id}`, { at: Date.now(), value });
 }

@@ -1,6 +1,4 @@
 <script>
-	// Avatar menu (signed in) or ⋮ settings menu (signed out), with language,
-	// theme and location pickers like YouTube's.
 	import { refreshAll } from '$app/navigation';
 	import { Menu, MenuItem, Avatar, IconButton, Dialog } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';

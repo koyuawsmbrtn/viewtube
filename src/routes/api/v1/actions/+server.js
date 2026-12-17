@@ -4,7 +4,6 @@ import { sessionId } from '#lib/server/auth.js';
 import { bridgeLoggedIn } from '#lib/server/bridge.js';
 import { forgetSubscriptions, rememberSubscribed } from '#lib/server/tv.js';
 
-/** Like / dislike / subscribe on the signed-in YouTube account. */
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ url, cookies, request }) {
 	const sid = sessionId(cookies, url);

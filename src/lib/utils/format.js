@@ -1,17 +1,17 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
 
-/** 1234567 → "1.2M" (localised). @param {number | null | undefined} n */
+/** @param {number | null | undefined} n */
 export function compact(n) {
 	if (n == null || isNaN(n)) return '';
 	return new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 }
 
-/** 1234567 → "1,234,567" (localised). @param {number} n */
+/** @param {number} n */
 export function full(n) {
 	return new Intl.NumberFormat(getLocale()).format(n);
 }
 
-/** 3725 → "1:02:05". @param {number} s */
+/** @param {number} s */
 export function clock(s) {
 	if (!isFinite(s) || s < 0) s = 0;
 	s = Math.floor(s);
@@ -21,7 +21,7 @@ export function clock(s) {
 	return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 
-/** "1:02:05" → 3725. @param {string} t */
+/** @param {string} t */
 export function parseClock(t) {
 	return t
 		.split(':')
@@ -29,7 +29,7 @@ export function parseClock(t) {
 		.reduce((acc, n) => acc * 60 + (isNaN(n) ? 0 : n), 0);
 }
 
-/** ISO date → "3 days ago" (localised). Non-ISO strings pass through. @param {string} iso */
+/** @param {string} iso */
 export function ago(iso) {
 	const t = Date.parse(iso);
 	if (!/^\d{4}-\d{2}-\d{2}/.test(iso) || isNaN(t)) return iso;

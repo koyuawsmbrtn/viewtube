@@ -9,7 +9,7 @@
 	 *   placement?: 'below' | 'above',
 	 *   class?: string,
 	 *   open?: boolean,
-	 * }}
+	 *   }}
 	 */
 	let { trigger, children, align = 'end', placement = 'below', class: cls = '', open = $bindable(false) } = $props();
 

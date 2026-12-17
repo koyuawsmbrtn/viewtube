@@ -6,11 +6,7 @@ import { sessionId } from '#lib/server/auth.js';
 /** @param {any} arr */
 const best = (arr) => [...(arr ?? [])].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? '';
 
-/**
- * "About" details: links, country, join date, totals. Link targets are
- * unwrapped from YouTube's redirect tracker.
- * @param {any} ch
- */
+/** @param {any} ch */
 async function about(ch) {
 	const a = /** @type {any} */ (await ch.getAbout().catch(() => null))?.metadata;
 	if (!a) return null;
@@ -36,8 +32,6 @@ async function about(ch) {
 }
 
 /**
- * A channel tab sorted by newest, popular or oldest, using YouTube's own sort
- * chips (always in that order, titled in the user's language).
  * @param {any} page
  * @param {'newest' | 'popular' | 'oldest'} sort
  */
@@ -51,7 +45,6 @@ async function sorted(page, sort) {
 const liveCache = new Map();
 
 /**
- * The stream this channel is live with right now, if any.
  * @param {string} id
  * @param {any} ch
  * @param {any} [streams]

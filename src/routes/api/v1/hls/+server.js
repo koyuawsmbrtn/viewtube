@@ -1,7 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { ALLOWED_HOST, rewritePlaylist } from '#lib/server/hls.js';
 
-// Proxy for live HLS: media playlists are rewritten, segments streamed through.
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url, request }) {
 	const target = new URL(url.searchParams.get('url') ?? '', 'https://invalid');

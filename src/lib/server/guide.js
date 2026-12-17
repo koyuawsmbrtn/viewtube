@@ -63,11 +63,7 @@ async function liveNow(yt) {
 	return live;
 }
 
-/**
- * The account's subscriptions (YouTube's "All subscriptions" page) and who
- * of them is live (the subscriptions feed), for sessions signed in on the web.
- * @param {any} yt
- */
+/** @param {any} yt */
 export async function webSubscriptions(yt) {
 	const [channels, live] = await Promise.all([allChannels(yt), liveNow(yt).catch(() => [])]);
 	const names = new Map(channels.map((c) => [c.id, c]));

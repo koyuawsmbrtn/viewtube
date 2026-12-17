@@ -1,5 +1,4 @@
 <script>
-	// ViewTube's own mark: a red lens with a play triangle.
 	/** @type {{ class?: string }} */
 	let { class: cls = '' } = $props();
 </script>

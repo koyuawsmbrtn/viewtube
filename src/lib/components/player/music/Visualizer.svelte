@@ -1,5 +1,4 @@
 <script>
-	// Mirrored spectrum bars plus a "bass" value that makes the artwork breathe.
 	import { analyserFor } from './audioGraph.js';
 
 	/** @type {{ media: HTMLVideoElement, bass?: number, class?: string }} */
@@ -22,7 +21,6 @@
 			analyser.getByteFrequencyData(data);
 			c2d.clearRect(0, 0, w, h);
 
-			// Log-spaced bands from ~40 Hz to ~16 kHz, mirrored from the centre.
 			const bands = 48;
 			const nyquist = analyser.context.sampleRate / 2;
 			const barW = w / (bands * 2);

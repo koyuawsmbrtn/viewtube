@@ -1,5 +1,4 @@
 <script>
-	// The grey description box: views + date, expandable text, chapters.
 	import { RichText } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { full, clock } from '#lib/utils/format.js';

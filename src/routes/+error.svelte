@@ -8,7 +8,7 @@
 	const missing = $derived(page.status === 404 && !err?.kind);
 </script>
 
-<svelte:head><title>{missing ? m.page_not_found_title() : (err?.message ?? 'ViewTube')} - ViewTube</title></svelte:head>
+<svelte:head><title>{missing ? m.page_not_found_title() : (err?.message ?? 'ViewTube')} • ViewTube</title></svelte:head>
 
 <div class="mx-auto max-w-3xl">
 	{#if missing}

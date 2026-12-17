@@ -1,5 +1,3 @@
-// Typed client for the server's /api/v1 endpoints (shaped after the Invidious API).
-
 /**
  * @typedef {{ type: 'video', id: string, title: string, author: string, authorId: string,
  *   thumbnail: string, duration: string, views: string, published: string, live: boolean,
@@ -75,10 +73,9 @@ export function qs(params) {
 }
 
 /**
- * Append a continuation page, skipping items already shown (YouTube repeats
- * some results across pages).
  * @template {{ id: string, type?: string }} T
- * @param {T[]} list @param {T[]} more
+ * @param {T[]} list
+ * @param {T[]} more
  */
 export function appendUnique(list, more) {
 	const seen = new Set(list.map((x) => (x.type ?? '') + x.id));

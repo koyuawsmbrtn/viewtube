@@ -1,7 +1,6 @@
 import { browser } from '$app/env';
 
 /**
- * Deeply reactive state that is saved to localStorage on every change.
  * @template {object} T
  * @param {string} key
  * @param {T} initial

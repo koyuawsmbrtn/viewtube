@@ -1,5 +1,4 @@
 <script>
-	// The responsive home-page grid (1–5 columns), with skeletons while loading.
 	import { Skeleton } from '#lib/components/ui/index.js';
 	import VideoCard from './VideoCard.svelte';
 	import PlaylistRow from './PlaylistRow.svelte';

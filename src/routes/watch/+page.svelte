@@ -1,7 +1,4 @@
 <script>
-	// Watch page: player, info, comments and the sidebar with playlist /
-	// queue / related videos. Theater mode only rearranges the grid, so the
-	// player is never remounted when toggling it.
 	import { untrack } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { playback } from '#lib/state/player.svelte.js';
@@ -20,7 +17,6 @@
 	let width = $state(1400);
 	const wide = $derived(width >= 1016);
 
-	// Hand the video (and playlist context) to the player.
 	$effect(() => {
 		const v = data.video;
 		if (playback.video?.id !== v.id) playback.video = v;
@@ -30,8 +26,6 @@
 		const videos = pl?.videos ?? localPl?.videos ?? (data.list === 'WL' ? local.watchLater : null);
 		if (data.list && videos) {
 			const found = videos.findIndex((/** @type {{ id: string }} */ x) => x.id === v.id);
-			// Keep loop/shuffle when staying in the same list. Read untracked:
-			// this effect writes playback.playlist, so tracking it would loop.
 			const prev = untrack(() => playback.playlist);
 			playback.playlist = {
 				id: data.list,
@@ -45,13 +39,12 @@
 		} else playback.playlist = null;
 	});
 
-	// Leaving the watch page stops playback.
 	$effect(() => () => (playback.video = null));
 
 	const theater = $derived(playback.theater && wide);
 </script>
 
-<svelte:head><title>{video.title} - ViewTube</title></svelte:head>
+<svelte:head><title>{video.title} • ViewTube</title></svelte:head>
 <svelte:window bind:innerWidth={width} />
 
 <div

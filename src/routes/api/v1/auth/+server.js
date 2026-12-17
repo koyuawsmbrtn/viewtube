@@ -4,10 +4,7 @@ import { sessionId, getSession, setSession, clearSession } from '#lib/server/aut
 import { authedClient, forgetAuthed } from '#lib/server/yt.js';
 import { bridgeLoggedIn } from '#lib/server/bridge.js';
 
-/**
- * Google device sign-in in progress, per browser session.
- * @type {Map<string, {code: string, url: string, expires: number, status: 'pending'|'error', error?: string}>}
- */
+/** @type {Map<string, {code: string, url: string, expires: number, status: 'pending'|'error', error?: string}>} */
 const pending = new Map();
 /** @type {Map<string, {name: string, photo: string, handle: string, at: number}>} */
 const accounts = new Map();
@@ -68,8 +65,6 @@ export async function POST({ cookies, url, request }) {
 	}
 
 	if (body.action === 'google') {
-		// Uses YouTube's own TV sign-in (the same "enter this code at
-		// google.com/device" flow a smart TV uses), so no API key is needed.
 		const yt = await Innertube.create({ generate_session_locally: true, cache: new UniversalCache(false) });
 		const started = new Promise((resolve, reject) => {
 			yt.session.on('auth-pending', (d) => {

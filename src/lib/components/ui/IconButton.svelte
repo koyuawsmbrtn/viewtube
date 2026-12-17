@@ -1,6 +1,4 @@
 <script>
-	// Round icon-only button. `label` is required: it becomes the tooltip and
-	// the accessible name.
 	import Icon from './Icon.svelte';
 
 	/**
@@ -12,7 +10,7 @@
 	 *   flip?: boolean,
 	 *   href?: string,
 	 *   class?: string,
-	 * } & Record<string, any>}
+	 *   } & Record<string, any>}
 	 */
 	let { icon, label, size = 'md', active = false, flip = false, href, class: cls = '', ...rest } = $props();
 

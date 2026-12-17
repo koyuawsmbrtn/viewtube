@@ -1,9 +1,6 @@
 import { deflateRawSync, crc32 } from 'node:zlib';
 
-/**
- * A ZIP archive (deflate) from file names and contents.
- * @param {{ name: string, data: Buffer }[]} files
- */
+/** @param {{ name: string, data: Buffer }[]} files */
 export function zip(files) {
 	const locals = [];
 	const centrals = [];

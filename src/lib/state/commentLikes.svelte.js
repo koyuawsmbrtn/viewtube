@@ -36,10 +36,7 @@ function shift(count, delta) {
 	return String(Math.max(0, Number(count || 0) + delta));
 }
 
-/**
- * The like count to show, following the heart.
- * @param {{ id: string, liked?: boolean, likes: string, likeCounts?: { off: string, on: string } }} c
- */
+/** @param {{ id: string, liked?: boolean, likes: string, likeCounts?: { off: string, on: string } }} c */
 export function likeCount(c) {
 	const now = hasLiked(c);
 	if (c.likeCounts) return (now ? c.likeCounts.on : c.likeCounts.off) || '';

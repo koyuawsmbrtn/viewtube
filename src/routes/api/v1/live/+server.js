@@ -6,7 +6,6 @@ import { m } from '#lib/paraglide/messages.js';
 /** @type {Map<string, { at: number, value: any }>} */
 const cache = new Map();
 
-/** Channels streaming right now in the user's country, for the LIVE bubbles. */
 /** @type {import('./$types').RequestHandler} */
 export async function GET() {
 	const key = `${getLocale()}:${region()}`;

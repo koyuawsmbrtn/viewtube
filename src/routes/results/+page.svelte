@@ -39,7 +39,7 @@
 	}
 </script>
 
-<svelte:head><title>{data.q} - ViewTube</title></svelte:head>
+<svelte:head><title>{data.q} • ViewTube</title></svelte:head>
 
 <div class="mx-auto max-w-[1100px] px-4 pb-10 sm:px-6">
 	<ChipBar chips={filters.map((f) => f.label)} {selected} onselect={choose} />

@@ -1,6 +1,4 @@
 <script>
-	// Left navigation ("guide"): full width when expanded, icon rail when
-	// collapsed, and an overlay drawer on narrow screens / the watch page.
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Icon, Avatar, Button } from '#lib/components/ui/index.js';
@@ -29,8 +27,6 @@
 		return u.pathname === page.url.pathname && (!u.search || u.search === page.url.search);
 	};
 
-	// Signed in: the account's subscriptions (YouTube's order, a dot for new
-	// videos, live ones marked); otherwise the ones followed locally.
 	const SHOWN = 7;
 	let allSubs = $state(false);
 	const liveIds = $derived(new Set(accountSubs.live.map((l) => l.channelId)));
@@ -43,7 +39,6 @@
 	const shownSubs = $derived(allSubs ? subs.slice(0, 200) : subs.slice(0, SHOWN));
 </script>
 
-<!-- Outlined icons; the current page's entry gets the filled one, like YouTube. -->
 {#snippet entry(/** @type {{ href: string, icon: import('#lib/components/ui/icons.js').IconName, activeIcon?: import('#lib/components/ui/icons.js').IconName, label: string }} */ item)}
 	{@const active = isActive(item.href)}
 	<a

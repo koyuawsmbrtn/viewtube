@@ -1,9 +1,6 @@
-// Fills in channel pictures that a feed left out. Components ask with
-// avatarFor(); requests made in the same tick go out as one batch.
 import { api, qs } from '#lib/api.js';
 import { persisted } from './persisted.svelte.js';
 
-/** key ("c:<channel id>" or "v:<video id>") → avatar url. */
 const cache = persisted('vt.avatars', { known: /** @type {Record<string, string>} */ ({}), owners: /** @type {Record<string, string>} */ ({}) });
 if (Object.keys(cache.known).length > 4000) cache.known = {};
 if (Object.keys(cache.owners).length > 4000) cache.owners = {};
@@ -46,10 +43,7 @@ function ask(key) {
 	}
 }
 
-/**
- * The avatar to show: the given one, else a looked-up one ('' while loading).
- * @param {{ avatar?: string, channelId?: string, videoId?: string }} o
- */
+/** @param {{ avatar?: string, channelId?: string, videoId?: string }} o */
 export function avatarFor({ avatar, channelId, videoId }) {
 	if (avatar) return avatar;
 	if (channelId) {
@@ -64,10 +58,7 @@ export function avatarFor({ avatar, channelId, videoId }) {
 	return '';
 }
 
-/**
- * The channel page of a video's uploader, looked up when the feed left it out.
- * @param {{ id: string, authorId?: string }} video
- */
+/** @param {{ id: string, authorId?: string }} video */
 export function channelHrefFor(video) {
 	if (video.authorId) return `/channel/${video.authorId}`;
 	if (owners[video.id]) return `/channel/${owners[video.id]}`;

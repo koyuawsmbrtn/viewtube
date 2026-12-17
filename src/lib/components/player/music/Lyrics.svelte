@@ -1,7 +1,4 @@
 <script>
-	// Time-synced lyrics: line-by-line, or word/syllable-by-word when the
-	// source has those timings. Long instrumental breaks show breathing dots.
-	// Click a line to jump there.
 	import { m } from '#lib/paraglide/messages.js';
 	import { Icon } from '#lib/components/ui/index.js';
 
@@ -10,9 +7,8 @@
 	/** @type {{ lyrics: LyricsData, media: HTMLVideoElement, onseek: (t: number) => void }} */
 	let { lyrics, media, onseek } = $props();
 
-	const BREAK = 4.5; // seconds of silence that count as an instrumental break
+	const BREAK = 4.5;
 
-	/** Lines plus synthetic "break" entries for intros and long gaps. */
 	const entries = $derived.by(() => {
 		const lines = lyrics.lines ?? [];
 		/** @type {({ kind: 'line', line: Line } | { kind: 'break', start: number, end: number })[]} */
@@ -25,7 +21,6 @@
 		return out;
 	});
 
-	// Smooth clock: timeupdate is too coarse for syllables.
 	let now = $state(0);
 	$effect(() => {
 		let raf = 0;
@@ -56,7 +51,7 @@
 		if (el) scroller.scrollTo({ top: el.offsetTop - scroller.clientHeight * 0.35, behavior: 'smooth' });
 	});
 
-	/** Fill (0–1) of a word or a whole line. @param {number} start @param {number} end */
+	/** @param {number} start @param {number} end */
 	const progress = (start, end) => Math.min(Math.max((now - start) / Math.max(end - start, 0.05), 0), 1);
 </script>
 

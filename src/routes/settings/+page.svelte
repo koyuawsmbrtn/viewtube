@@ -36,7 +36,7 @@
 	}
 </script>
 
-<svelte:head><title>{m.settings()} - ViewTube</title></svelte:head>
+<svelte:head><title>{m.settings()} • ViewTube</title></svelte:head>
 
 {#snippet row(/** @type {string} */ title, /** @type {string} */ hint, /** @type {import('svelte').Snippet} */ control)}
 	<div class="border-line flex items-center justify-between gap-6 border-b py-4 last:border-0">

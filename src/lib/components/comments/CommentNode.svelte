@@ -18,7 +18,7 @@
 	 *   onedit: (node: Node, text: string) => Promise<void>,
 	 *   top?: boolean,
 	 *   children?: import('svelte').Snippet,
-	 * }}
+	 *   }}
 	 */
 	let { node, videoId, onreply, ondelete, onedit, top = false, children } = $props();
 	let collapsed = $state(false);

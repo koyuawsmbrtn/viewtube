@@ -1,6 +1,4 @@
 <script>
-	// Live chat beside a stream, fed by Server-Sent Events from the server.
-	// Sticks to the newest message unless you scroll up.
 	import { post } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button, IconButton, Icon } from '#lib/components/ui/index.js';
@@ -42,7 +40,6 @@
 		return () => es.close();
 	});
 
-	// Keep scrolled to the bottom while "stuck".
 	$effect(() => {
 		items.length;
 		if (stuck && list) requestAnimationFrame(() => list && (list.scrollTop = list.scrollHeight));

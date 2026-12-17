@@ -14,7 +14,7 @@
 	 *   onedit: () => void,
 	 *   oncollapse: () => void,
 	 *   ondelete: () => Promise<void>,
-	 * }}
+	 *   }}
 	 */
 	let { node, videoId, collapsible, onreply, onedit, oncollapse, ondelete } = $props();
 	let confirming = $state(false);

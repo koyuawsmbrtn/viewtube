@@ -1,6 +1,5 @@
 import { json, error } from '@sveltejs/kit';
 
-// Return YouTube Dislike: public, keyless API with extrapolated dislike counts.
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params, fetch }) {
 	if (!/^[\w-]{11}$/.test(params.id)) error(400, 'Bad video id');

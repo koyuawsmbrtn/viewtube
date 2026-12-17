@@ -1,5 +1,4 @@
 <script>
-	// "Add a comment…" box. Signed out, focusing it opens the sign-in dialog.
 	import { untrack } from 'svelte';
 	import { Avatar, Button } from '#lib/components/ui/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -16,10 +15,9 @@
 	 *   submitLabel?: string,
 	 *   onsubmit: (text: string) => Promise<void>,
 	 *   oncancel?: () => void,
-	 * }}
+	 *   }}
 	 */
 	let { placeholder, initial = '', compact = false, autofocus = false, submitLabel, onsubmit, oncancel } = $props();
-	// Seeded once from the props (e.g. "@handle " when replying to a reply).
 	let text = $state(untrack(() => initial));
 	let active = $state(untrack(() => autofocus));
 	let busy = $state(false);
@@ -37,7 +35,7 @@
 		}
 	}
 
-	/** Grow the textarea with its content. @param {HTMLTextAreaElement} el */
+	/** @param {HTMLTextAreaElement} el */
 	function autosize(el) {
 		const fit = () => ((el.style.height = 'auto'), (el.style.height = el.scrollHeight + 'px'));
 		el.addEventListener('input', fit);

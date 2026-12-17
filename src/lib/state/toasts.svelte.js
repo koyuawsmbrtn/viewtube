@@ -5,7 +5,6 @@ export const toasts = $state([]);
 let next = 0;
 
 /**
- * Show a snackbar at the bottom left, like YouTube's "Saved to Watch later".
  * @param {string} text
  * @param {Toast['action']} [action]
  */

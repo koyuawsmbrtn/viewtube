@@ -37,7 +37,7 @@
 	}));
 </script>
 
-<svelte:head><title>{m.playlists()} - ViewTube</title></svelte:head>
+<svelte:head><title>{m.playlists()} • ViewTube</title></svelte:head>
 
 <div class="mx-auto max-w-[2200px] px-4 py-6 sm:px-6">
 	<div class="mb-6 flex items-center justify-between">

@@ -1,7 +1,4 @@
 <script>
-	// Replaces the picture for YouTube Music tracks: blurred artwork
-	// backdrop, album art that pulses with the bass, track metadata, synced
-	// lyrics and a spectrum visualiser.
 	import { api } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Visualizer from './Visualizer.svelte';
@@ -14,8 +11,6 @@
 	 */
 
 	/**
-	 * `onbackground` gets pointer-ups that land outside buttons and links,
-	 * so the stage still toggles play/pause like the bare video does.
 	 * @type {{ videoId: string, media: HTMLVideoElement, compact: boolean, onseek: (t: number) => void,
 	 *   onbackground: (e: PointerEvent) => void }}
 	 */

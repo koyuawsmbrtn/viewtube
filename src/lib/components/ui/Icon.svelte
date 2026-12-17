@@ -1,9 +1,7 @@
 <script>
 	import { icons } from './icons.js';
 
-	/**
-	 * @type {{ name: import('./icons.js').IconName, size?: number, class?: string, flip?: boolean }}
-	 */
+	/** @type {{ name: import('./icons.js').IconName, size?: number, class?: string, flip?: boolean }} */
 	let { name, size = 24, class: cls = '', flip = false } = $props();
 </script>
 

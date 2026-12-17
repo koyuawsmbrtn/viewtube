@@ -1,6 +1,3 @@
-// Thin wrapper around YouTube's internal "InnerTube" API (via youtubei.js).
-// InnerTube uses the same public keys as youtube.com itself, so no API key
-// has to be configured.
 import { Innertube, ClientType, Log, UniversalCache } from 'youtubei.js';
 import { getSession, updateTokens } from './auth.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -18,11 +15,7 @@ const authed = new Map();
 /** @type {Map<string, Promise<Innertube>>} */
 const viaBrowser = new Map();
 
-/**
- * A client whose YouTube requests run in this session's browser through the
- * ViewTube extension, signed in as the browser's YouTube account if any.
- * @param {string} sid
- */
+/** @param {string} sid */
 export function bridgedClient(sid) {
 	const lang = hl();
 	const loggedIn = bridgeLoggedIn(sid);
@@ -43,10 +36,6 @@ export function forgetBridged(sid) {
 	for (const k of viaBrowser.keys()) if (k.startsWith(`${sid}:`)) viaBrowser.delete(k);
 }
 
-/**
- * YouTube's "hl" code for the current UI language, so titles, view counts and
- * dates come back already localised. Mostly BCP 47, with a few legacy codes.
- */
 export function hl() {
 	const locale = getLocale();
 	return { he: 'iw' }[/** @type {string} */ (locale)] ?? locale;
@@ -67,10 +56,6 @@ function cached(map, key, create) {
 	return c;
 }
 
-/**
- * Two-letter country for regional results (trending, live): the "vt_gl"
- * cookie from the Location setting, else the region of the browser language.
- */
 export function region() {
 	try {
 		const { cookies, request } = getRequestEvent();
@@ -83,7 +68,6 @@ export function region() {
 	return 'US';
 }
 
-/** Shared anonymous client for the current language and country. */
 export function client() {
 	const lang = hl();
 	const location = region();
@@ -93,8 +77,6 @@ export function client() {
 }
 
 /**
- * Client signed in as the user of this browser session (Google OAuth tokens
- * from the device sign-in flow, or a pasted youtube.com cookie).
  * @param {string | undefined} sid
  * @returns {Promise<Innertube | null>}
  */
@@ -109,7 +91,6 @@ export async function authedClient(sid) {
 			location: region(),
 			cookie: s.cookie,
 			generate_session_locally: !s.cookie,
-			// Google sign-in tokens are only accepted from the TV client (see tv.js).
 			...(s.cookie ? {} : { client_type: ClientType.TV }),
 			cache: new UniversalCache(false)
 		});
@@ -121,22 +102,14 @@ export async function authedClient(sid) {
 	});
 }
 
-/**
- * Whether this session signed in with Google (TV OAuth tokens). Those can
- * only read personal data through tv.js, not through youtubei.js's web parsers.
- * @param {string | undefined} sid
- */
+/** @param {string | undefined} sid */
 export function isTvSession(sid) {
 	if (bridgeLoggedIn(sid)) return false;
 	const s = getSession(sid);
 	return !!s?.tokens && !s.cookie;
 }
 
-/**
- * Client for reading pages as this session: signed in with a cookie session,
- * anonymous otherwise (TV sign-ins cannot read web pages; see tv.js).
- * @param {string | undefined} sid
- */
+/** @param {string | undefined} sid */
 export async function clientFor(sid) {
 	if (bridged(sid)) return bridgedClient(/** @type {string} */ (sid));
 	if (isTvSession(sid)) return client();
@@ -146,10 +119,6 @@ export async function clientFor(sid) {
 export function forgetAuthed(/** @type {string} */ sid) {
 	for (const key of authed.keys()) if (key.startsWith(sid + ':')) authed.delete(key);
 }
-
-// ---------------------------------------------------------------------------
-// Small TTL store for stateful youtubei.js objects (comment pages, search
-// pages, channel tabs) so the browser can ask for "the next page" by token.
 
 /** @type {Map<string, {value: any, expires: number}>} */
 const store = new Map();
@@ -174,10 +143,6 @@ export function recall(token) {
 	return hit.value;
 }
 
-// ---------------------------------------------------------------------------
-// Normalisers: youtubei.js returns many renderer shapes; the frontend only
-// ever sees the compact objects below (loosely following the Invidious API).
-
 /** @param {any} t */
 const txt = (t) => (t == null ? '' : typeof t === 'string' ? t : (t.text ?? t.toString?.() ?? ''));
 
@@ -197,11 +162,7 @@ export function parseDuration(s) {
 		.reduce((acc, n) => acc * 60 + (isNaN(n) ? 0 : n), 0);
 }
 
-/**
- * Turn any video-ish / channel-ish renderer into a plain object.
- * Returns null for things we do not display (ads, shelves, mixes …).
- * @param {any} item
- */
+/** @param {any} item */
 export function normalize(item) {
 	if (!item) return null;
 	switch (item.type) {
@@ -237,7 +198,6 @@ export function normalize(item) {
 			const badges =
 				item.content_image?.overlays?.flatMap((/** @type {any} */ o) => o.badges ?? []) ?? [];
 			const authorEndpoint = rows[0]?.metadata_parts?.[0]?.text?.runs?.[0]?.endpoint;
-			// Channel pages have no author row: [views, age] is the first row then.
 			const hasAuthor = rows.length > 1;
 			const stats = hasAuthor ? parts[1] ?? [] : parts[0] ?? [];
 			const upcomingBadge = badges.find((/** @type {any} */ b) => b.text && !/\d/.test(b.text) && /DEFAULT/.test(b.badge_style ?? ''));
@@ -258,7 +218,6 @@ export function normalize(item) {
 		}
 		case 'Channel':
 		case 'GridChannel': {
-			// YouTube now puts the @handle where the subscriber count used to be.
 			const a = txt(item.subscriber_count ?? item.subscribers);
 			const b = txt(item.video_count ?? item.videos);
 			const handleFirst = a.startsWith('@');
@@ -279,7 +238,7 @@ export function normalize(item) {
 	}
 }
 
-/** Playlists, mixes, courses and albums all come as non-video LockupViews. @param {any} item */
+/** @param {any} item */
 function normalizePlaylistLockup(item) {
 	const id = item.content_id;
 	if (!id || item.content_type === 'CHANNEL') return null;
@@ -308,13 +267,10 @@ export function normalizeAll(items) {
 	const out = [];
 	const seen = new Set();
 	for (const it of items ?? []) {
-		// No Shorts: skip Shorts items and shelves entirely.
 		if (SHORTS.has(it?.type) || SHORTS.has(it?.content?.type)) continue;
-		// Unwrap shelves / item sections that contain videos.
 		const nested = it?.contents ?? it?.items ?? it?.content?.items;
 		if (Array.isArray(nested) && !['Video', 'LockupView', 'Channel', 'PlaylistVideo'].includes(it.type)) {
 			if (/shorts/i.test(txt(it.title ?? it.header?.title))) continue;
-			// Shelves repeat videos shown elsewhere on the page: keep the first.
 			for (const n of normalizeAll(nested)) {
 				if (!seen.has(n.type + n.id)) {
 					seen.add(n.type + n.id);
@@ -341,7 +297,7 @@ function commentAction(endpoint) {
 /** @param {string} action */
 export const readCommentAction = (action) => (/^[\w%=+/-]{8,2000}$/.test(action) ? action : null);
 
-/** @param {any} c the youtubei.js CommentView */
+/** @param {any} c */
 export function normalizeComment(c) {
 	return {
 		liked: c.like_command ? !!c.is_liked : undefined,
@@ -363,11 +319,8 @@ export function normalizeComment(c) {
 }
 
 /**
- * Load replies for a comment thread (or the next page of them).
- * Implemented here because YouTube now returns replies as bare CommentViews,
- * which youtubei.js' CommentThread.getReplies() rejects.
  * @param {Innertube} yt
- * @param {any} endpoint the "view replies" / "show more replies" endpoint
+ * @param {any} endpoint
  */
 export async function fetchReplies(yt, endpoint) {
 	const res = /** @type {any} */ (await endpoint.call(yt.actions, { parse: true }));
@@ -383,7 +336,7 @@ export async function fetchReplies(yt, endpoint) {
 	};
 }
 
-/** The "view replies" endpoint of a comment thread. @param {any} thread */
+/** @param {any} thread */
 export function repliesEndpoint(thread) {
 	const d = thread.comment_replies_data;
 	const item = [...(d?.contents ?? []), ...(d?.sub_threads ?? [])].find((i) => i.type === 'ContinuationItem');

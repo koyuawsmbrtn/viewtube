@@ -1,6 +1,3 @@
-// The user's library: Watch later, playlists, subscriptions and history.
-// Signed in, Watch later / playlists / subscriptions live on the YouTube
-// account. Signed out, everything is kept in this browser.
 import { post, api } from '#lib/api.js';
 import { m } from '#lib/paraglide/messages.js';
 import { auth } from './auth.svelte.js';
@@ -23,7 +20,6 @@ export const local = persisted('vt-library', {
 	/** @type {LocalPlaylist[]} */ playlists: []
 });
 
-/** Watch-later ids on the YouTube account (loaded when signed in). */
 const remote = $state({ watchLater: /** @type {string[]} */ ([]) });
 
 export async function loadRemoteWatchLater() {
@@ -31,8 +27,6 @@ export async function loadRemoteWatchLater() {
 	const pl = /** @type {{ videos: Video[] }} */ (await api('/playlists/WL').catch(() => ({ videos: [] })));
 	remote.watchLater = pl.videos.map((v) => v.id);
 }
-
-// --- Watch later ------------------------------------------------------------
 
 /** @param {string} id */
 export function isInWatchLater(id) {
@@ -69,8 +63,6 @@ export async function removeFromWatchLater(id) {
 		toast(/** @type {Error} */ (e).message);
 	}
 }
-
-// --- Playlists --------------------------------------------------------------
 
 /** @param {string} title @param {Video} [first] */
 export async function createPlaylist(title, first) {
@@ -111,12 +103,9 @@ export async function removeFromPlaylist(playlistId, videoId) {
 	}
 }
 
-// --- Subscriptions ----------------------------------------------------------
-
-/** Channels subscribed to on the YouTube account during this visit. */
 const remoteSubs = $state({ known: /** @type {Record<string, boolean>} */ ({}) });
 
-/** @param {string} id @param {boolean} [serverSays] state reported by the video/channel page */
+/** @param {string} id @param {boolean} [serverSays] */
 export function isSubscribed(id, serverSays) {
 	if (auth.state.signedIn) return remoteSubs.known[id] ?? serverSays ?? (accountSubs.channels.some((c) => c.id === id) || followsChannel(id)) ?? false;
 	return local.subscriptions.some((c) => c.id === id);
@@ -129,7 +118,6 @@ export async function setSubscribed(channel, subscribe) {
 			await post('/actions', { action: subscribe ? 'subscribe' : 'unsubscribe', id: channel.id });
 			remoteSubs.known[channel.id] = subscribe;
 			setFollowed(channel.id, subscribe);
-			// Keep the guide's list in step without waiting for a reload.
 			accountSubs.channels = subscribe
 				? [{ id: channel.id, title: channel.title, thumbnail: channel.thumbnail, new: false }, ...accountSubs.channels.filter((c) => c.id !== channel.id)]
 				: accountSubs.channels.filter((c) => c.id !== channel.id);
@@ -144,8 +132,6 @@ export async function setSubscribed(channel, subscribe) {
 	}
 }
 
-// --- History & resume ------------------------------------------------------
-
 /** @param {Video} video @param {number} position @param {number} length */
 export function recordProgress(video, position, length) {
 	if (!settings.saveHistory) return;
@@ -156,13 +142,13 @@ export function recordProgress(video, position, length) {
 	if (local.history.length > 500) local.history.length = 500;
 }
 
-/** Fraction watched, for the red bar on thumbnails. @param {string} id */
+/** @param {string} id */
 export function watchedFraction(id) {
 	const h = local.history.find((h) => h.video.id === id);
 	return h && h.length ? Math.min(1, h.position / h.length) : 0;
 }
 
-/** Where to resume, or 0 when (nearly) finished. @param {string} id */
+/** @param {string} id */
 export function resumePosition(id) {
 	const h = local.history.find((h) => h.video.id === id);
 	if (!h || !settings.resumePlayback) return 0;

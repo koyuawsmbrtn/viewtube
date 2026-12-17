@@ -1,5 +1,4 @@
 <script>
-	// "Stats for nerds".
 	import { m } from '#lib/paraglide/messages.js';
 	import { IconButton } from '#lib/components/ui/index.js';
 

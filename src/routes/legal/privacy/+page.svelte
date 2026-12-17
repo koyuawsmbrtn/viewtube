@@ -1,4 +1,4 @@
-<svelte:head><title>Privacy policy - ViewTube</title></svelte:head>
+<svelte:head><title>Privacy policy • ViewTube</title></svelte:head>
 
 <h1>Privacy policy</h1>
 

@@ -7,6 +7,7 @@ import { AUTO_GENERATED } from '#lib/server/music.js';
 import { bridgeLoggedIn } from '#lib/server/bridge.js';
 import { reminderOn } from '#lib/server/upcoming.js';
 import { classify } from '#lib/utils/unavailable.js';
+import { rotate, egressContext } from '#lib/server/egress.js';
 
 /** @param {any} info */
 function chapters(info) {
@@ -63,6 +64,7 @@ function captions(info) {
  */
 async function retryPastBotCheck(id, first, tvYt) {
 	if (!/bot|sign in|anmelden|LOGIN_REQUIRED/i.test(`${first.playability_status?.reason} ${first.playability_status?.status}`)) return first;
+	rotate(egressContext.getStore()?.sid);
 	for (const make of [() => playbackClient(), () => tvYt]) {
 		const alt = await make();
 		if (!alt) continue;

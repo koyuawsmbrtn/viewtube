@@ -2,10 +2,16 @@ services:
   viewtube:
     build: .
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
     environment:
       ORIGIN: https://viewtu.be
+      HOST: 172.17.0.1
+      PORT: 3000
+      VIEWTUBE_IPV6_ROTATION: "1"
+      # VIEWTUBE_IPV6_PREFIX: "2a01:4f9:c012:abcd::/64"
+      # VIEWTUBE_PROXY: "http://user:password@proxy.example:8080"
     volumes:
       - data:/data
       - ./blocked-videos.json:/app/blocked-videos.json:ro

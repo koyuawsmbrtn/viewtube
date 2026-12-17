@@ -5,9 +5,10 @@ import { randomUUID } from 'node:crypto';
  * @typedef {{ status: number, headers: Record<string, string>, body: string }} Answer
  * @typedef {{
  *   send: (event: string, data: unknown) => void,
- *   pending: Map<string, { resolve: (a: Answer) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }>,
+ *   pending: Map<string, { resolve: (a: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }>,
  *   loggedIn: boolean,
  *   since: number,
+ *   end: () => void,
  * }} Link
  */
 
@@ -44,7 +45,13 @@ export function openLink(sid, loggedIn, onclose) {
 		},
 		pending: new Map(),
 		loggedIn,
-		since: Date.now()
+		since: Date.now(),
+		end: () => {
+			clearInterval(ping);
+			try {
+				controller.close();
+			} catch {}
+		}
 	};
 	const ping = setInterval(() => link.send('ping', Date.now()), 15_000);
 	const stream = new ReadableStream({
@@ -62,12 +69,52 @@ export function openLink(sid, loggedIn, onclose) {
 	return stream;
 }
 
+/**
+ * Sends a job to the browser. When the link drops before the answer comes,
+ * the job goes to the link that replaces it, if one opens within a few seconds.
+ * @param {string} sid
+ * @param {Link} link
+ * @param {Job} job
+ * @param {number} [attempt]
+ * @returns {Promise<Answer | null>}
+ */
+async function relay(sid, link, job, attempt = 0) {
+	const id = randomUUID();
+	const result = await new Promise((resolve) => {
+		const timer = setTimeout(() => {
+			link.pending.delete(id);
+			resolve(null);
+		}, TIMEOUT_MS);
+		link.pending.set(id, { resolve, reject: () => resolve('closed'), timer });
+		link.send('job', { id, ...job });
+	});
+	if (result !== 'closed') return /** @type {Answer | null} */ (result);
+	if (attempt >= 2) return null;
+	const next = await nextLink(sid, link);
+	return next ? relay(sid, next, job, attempt + 1) : null;
+}
+
+/**
+ * @param {string} sid
+ * @param {Link} old
+ * @returns {Promise<Link | null>}
+ */
+async function nextLink(sid, old) {
+	for (let i = 0; i < 25; i++) {
+		const link = links.get(sid);
+		if (link && link !== old) return link;
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	return null;
+}
+
 /** @param {string} sid @param {Link} link */
 function close(sid, link) {
-	links.delete(sid);
+	if (links.get(sid) === link) links.delete(sid);
+	link.end();
 	for (const p of link.pending.values()) {
 		clearTimeout(p.timer);
-		p.reject(new Error('Bridge closed'));
+		p.reject(new Error('closed'));
 	}
 }
 
@@ -126,16 +173,9 @@ export function bridgeFetch(sid) {
 			body: await encodeBody(text),
 			auth: link.loggedIn && (!name || WEB_CLIENTS.has(name))
 		};
-		const id = randomUUID();
-		const got = await new Promise((resolve, reject) => {
-			const timer = setTimeout(() => {
-				link.pending.delete(id);
-				reject(new Error('The browser bridge did not answer'));
-			}, TIMEOUT_MS);
-			link.pending.set(id, { resolve, reject, timer });
-			link.send('job', { id, ...job });
-		});
-		const a = /** @type {Answer} */ (got);
+		const got = await relay(sid, link, job).catch(() => null);
+		if (!got) return fetch(req);
+		const a = got;
 		const h = new Headers(a.headers);
 		h.delete('content-encoding');
 		h.delete('content-length');

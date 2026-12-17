@@ -6,6 +6,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM node:24-alpine
+RUN apk add --no-cache curl iproute2-minimal su-exec
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -19,8 +20,9 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./package.json
 COPY extension ./extension
 COPY blocked-videos.json ./blocked-videos.json
+COPY docker/entrypoint.sh /usr/local/bin/viewtube-entrypoint
 RUN mkdir -p /data && chown node:node /data
-USER node
 VOLUME /data
 EXPOSE 3000
+ENTRYPOINT ["viewtube-entrypoint"]
 CMD ["node", "build"]

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="stylesheet" href="popup.css" />
+	</head>
+	<body>
+		<header>
+			<img src="icons/48.png" alt="" width="28" height="28" />
+			<h1>ViewTube</h1>
+		</header>
+		<label class="row">
+			<span>
+				<strong>Open YouTube in ViewTube</strong>
+				<small>Links to YouTube open in ViewTube instead</small>
+			</span>
+			<input id="redirect" type="checkbox" role="switch" />
+		</label>
+		<div class="status" id="status"></div>
+		<label class="field">
+			<small>ViewTube address</small>
+			<input id="origin" type="url" spellcheck="false" />
+		</label>
+		<div class="actions">
+			<button id="save" type="button">Save</button>
+			<button id="open" type="button" class="primary">Open ViewTube</button>
+		</div>
+		<script src="popup.js" type="module"></script>
+	</body>
+</html>

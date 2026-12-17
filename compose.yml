@@ -1,0 +1,14 @@
+services:
+  viewtube:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      ORIGIN: https://viewtu.be
+    volumes:
+      - data:/data
+      - ./blocked-videos.json:/app/blocked-videos.json:ro
+
+volumes:
+  data:

@@ -1,0 +1,57 @@
+<script>
+	import { goto } from '$app/navigation';
+	import { api, qs, appendUnique } from '#lib/api.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { ChipBar, InfiniteScroll } from '#lib/components/ui/index.js';
+	import VideoGrid from '#lib/components/video/VideoGrid.svelte';
+	import { countryName } from '#lib/utils/locale.js';
+	import { auth } from '#lib/state/auth.svelte.js';
+	import { accountSubs } from '#lib/state/subscriptions.svelte.js';
+
+	let { data } = $props();
+
+	let videos = $derived(data.feed.videos);
+	let continuation = $derived(data.feed.continuation);
+	let switching = $state(false);
+	const labels = $derived(data.feed.chips.map((c) => c.label));
+
+	/** @param {string} label */
+	async function select(label) {
+		const chip = data.feed.chips.find((c) => c.label === label)?.id;
+		switching = true;
+		await goto(`/${qs({ chip: chip && chip !== data.feed.chips[0]?.id ? chip : null })}`, { reset: false });
+		switching = false;
+	}
+
+	async function more() {
+		if (!continuation) return false;
+		const r = /** @type {any} */ (await api(`/feed${qs({ continuation })}`));
+		const before = videos.length;
+		videos = appendUnique(videos, r.videos);
+		continuation = videos.length > before ? r.continuation : null;
+		return videos.length > before;
+	}
+</script>
+
+<svelte:head><title>ViewTube</title></svelte:head>
+
+<div class="mx-auto max-w-[2200px] px-4 sm:px-6">
+	{#if labels.length}
+		<div class="bg-page/95 sticky top-14 z-20 -mx-4 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+			<ChipBar chips={labels} selected={data.feed.chips.find((c) => c.id === data.chip)?.label ?? labels[0]} onselect={select} />
+		</div>
+	{/if}
+
+	{#if !data.feed.personalized && data.feed.region}
+		<h1 class="mt-2 mb-4 text-xl font-bold">{m.trending_in({ country: countryName(data.feed.region) })}</h1>
+	{/if}
+
+	<div class={['pt-4 pb-10 transition-opacity', switching && 'opacity-50']}>
+		{#if videos.length || switching}
+			<VideoGrid items={videos} loading={switching && !videos.length} />
+		{:else}
+			<p class="text-fg-muted py-24 text-center">{m.nothing_here()}</p>
+		{/if}
+		<InfiniteScroll onmore={more} enabled={!!continuation} />
+	</div>
+</div>

@@ -1,0 +1,111 @@
+:root {
+	color-scheme: dark;
+	font: 13px/1.4 Roboto, 'Noto Sans', system-ui, sans-serif;
+}
+body {
+	width: 300px;
+	margin: 0;
+	padding: 16px;
+	background: #0f0f0f;
+	color: #f1f1f1;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+h1 {
+	margin: 0;
+	font-size: 18px;
+}
+small {
+	display: block;
+	color: #aaa;
+}
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px;
+	border-radius: 12px;
+	background: #272727;
+	cursor: pointer;
+}
+input[type='checkbox'] {
+	appearance: none;
+	width: 36px;
+	height: 14px;
+	border-radius: 7px;
+	background: #717171;
+	position: relative;
+	flex-shrink: 0;
+	cursor: pointer;
+}
+input[type='checkbox']::after {
+	content: '';
+	position: absolute;
+	top: -3px;
+	left: 0;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: #f1f1f1;
+	transition: left 0.15s;
+}
+input[type='checkbox']:checked {
+	background: #3ea6ff;
+}
+input[type='checkbox']:checked::after {
+	left: 16px;
+}
+.status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: #ccc;
+}
+.status::before {
+	content: '';
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--dot, #717171);
+}
+.field input {
+	width: 100%;
+	box-sizing: border-box;
+	margin-top: 4px;
+	padding: 8px 10px;
+	border: 1px solid #3f3f3f;
+	border-radius: 8px;
+	background: #121212;
+	color: inherit;
+	font: inherit;
+	outline: none;
+}
+.actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+button {
+	padding: 8px 14px;
+	border: 0;
+	border-radius: 18px;
+	background: #272727;
+	color: #f1f1f1;
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+}
+button:hover {
+	background: #3f3f3f;
+}
+button.primary {
+	background: #f1f1f1;
+	color: #0f0f0f;
+}

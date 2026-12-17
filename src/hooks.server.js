@@ -1,0 +1,24 @@
+import { getTextDirection } from '#lib/paraglide/runtime.js';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { sequence } from '@sveltejs/kit/hooks';
+import { json } from '@sveltejs/kit';
+import { isBlocked } from '#lib/server/blocklist.js';
+
+const PER_VIDEO = /^\/api\/v1\/(?:videos|manifest\/dash|manifest\/hls|music|comments|replies|livechat|captions|dislikes|sponsorblock)\/([\w-]{11})(?:\/|$)/;
+
+/** @type {import('@sveltejs/kit/hooks').Handle} */
+const handleBlocklist = ({ event, resolve }) => {
+	const id = PER_VIDEO.exec(event.url.pathname)?.[1] ?? event.url.searchParams.get('v');
+	if (id && isBlocked(id) && event.url.pathname.startsWith('/api/')) {
+		return json({ message: 'This video is not available on this ViewTube.', kind: 'blocked', videoId: id }, { status: 451 });
+	}
+	return resolve(event);
+};
+
+/** @type {import('@sveltejs/kit/hooks').Handle} */ const handleParaglide = ({ event, resolve }) => paraglideMiddleware(event.request, ({ request, locale }) => {
+	return resolve({ ...event, request }, {
+		transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale).replace('%paraglide.dir%', getTextDirection(locale))
+	});
+});
+
+export /** @type {import('@sveltejs/kit/hooks').Handle} */ const handle = sequence(handleBlocklist, handleParaglide);

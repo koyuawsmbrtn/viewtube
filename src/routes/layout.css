@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode: <html class="dark"> is set from the theme setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components only use these semantic colours
+ * (bg-page, text-fg-muted, border-line …), never raw palette values,
+ * so light and dark themes come for free.
+ */
+@theme {
+	--font-sans: 'Roboto', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+
+	--color-page: var(--vt-page);
+	--color-raised: var(--vt-raised);
+	--color-overlay: var(--vt-overlay);
+	--color-fg: var(--vt-fg);
+	--color-fg-muted: var(--vt-fg-muted);
+	--color-line: var(--vt-line);
+	--color-tint: var(--vt-tint);
+	--color-tint-strong: var(--vt-tint-strong);
+	--color-accent: #ff0033;
+	--color-link: var(--vt-link);
+	--color-inverse: var(--vt-inverse);
+	--color-on-inverse: var(--vt-on-inverse);
+
+	--animate-fade-in: fade-in 150ms ease-out;
+	--animate-pop: pop 400ms ease-out forwards;
+	--animate-slide-up: slide-up 200ms ease-out;
+
+	@keyframes fade-in {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	@keyframes pop {
+		from { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+		to { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+	}
+	@keyframes slide-up {
+		from { opacity: 0; transform: translateY(12px); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+}
+
+:root {
+	--vt-page: #ffffff;
+	--vt-raised: #ffffff;
+	--vt-overlay: #ffffff;
+	--vt-fg: #0f0f0f;
+	--vt-fg-muted: #606060;
+	--vt-line: rgb(0 0 0 / 0.1);
+	--vt-tint: rgb(0 0 0 / 0.05);
+	--vt-tint-strong: rgb(0 0 0 / 0.1);
+	--vt-link: #065fd4;
+	--vt-inverse: #0f0f0f;
+	--vt-on-inverse: #ffffff;
+	color-scheme: light;
+}
+
+.dark {
+	--vt-page: #0f0f0f;
+	--vt-raised: #212121;
+	--vt-overlay: #282828;
+	--vt-fg: #f1f1f1;
+	--vt-fg-muted: #aaaaaa;
+	--vt-line: rgb(255 255 255 / 0.2);
+	--vt-tint: rgb(255 255 255 / 0.1);
+	--vt-tint-strong: rgb(255 255 255 / 0.2);
+	--vt-link: #3ea6ff;
+	--vt-inverse: #f1f1f1;
+	--vt-on-inverse: #0f0f0f;
+	color-scheme: dark;
+}
+
+@layer base {
+	html {
+		@apply bg-page text-fg font-sans antialiased;
+	}
+	body {
+		@apply min-h-dvh text-sm;
+	}
+	button:not(:disabled),
+	[role='button']:not(:disabled) {
+		cursor: pointer;
+	}
+	/* No focus outlines or rings anywhere. */
+	*,
+	*:focus,
+	*:focus-visible {
+		outline: none;
+	}
+}
+
+@utility scrollbar-none {
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+@utility scrollbar-thin {
+	scrollbar-width: thin;
+	scrollbar-color: var(--vt-tint-strong) transparent;
+}

@@ -6,16 +6,19 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock* ./
 RUN mkdir -p src \
 	&& echo 'fn main() {}' > src/main.rs \
-	&& RUSTFLAGS="-C target-feature=+crt-static" cargo build --release \
+	&& TARGET="$(rustc -vV | sed -n 's/^host: //p')" \
+	&& RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target "$TARGET" \
 	&& rm -rf src
 
 COPY src ./src
-RUN touch src/main.rs \
-	&& RUSTFLAGS="-C target-feature=+crt-static" cargo build --release
+RUN TARGET="$(rustc -vV | sed -n 's/^host: //p')" \
+	&& touch src/main.rs \
+	&& RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target "$TARGET" \
+	&& cp "target/$TARGET/release/viewtube-proxy-worker" /viewtube-proxy-worker
 
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build /src/target/release/viewtube-proxy-worker /viewtube-proxy-worker
+COPY --from=build /viewtube-proxy-worker /viewtube-proxy-worker
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 USER 65534:65534
 ENTRYPOINT ["/viewtube-proxy-worker"]

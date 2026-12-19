@@ -71,10 +71,7 @@ ViewTube Server --(HTTPS)--> Cloudflare Worker Relay <--(outbound WSS)-- Rust Pr
 
 ### 1. Deploy the Cloudflare Worker relay
 
-```markdown
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koyuawsmbrtn/viewtube/tree/main/cloudflare-worker)
-
-```
 
 Optional settings in `cloudflare-worker/wrangler.toml`:
 
@@ -97,14 +94,12 @@ To pass the secret generated in step 1:
 
 ```sh
 curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | PROXY_TOKEN="<your-secret>" sh
-
 ```
 
 Verify the relay sees the worker:
 
 ```sh
 curl -H "X-Proxy-Token: <your-secret>" https://viewtu.be/proxy-health
-
 ```
 
 ### 3. Configure ViewTube

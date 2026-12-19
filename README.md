@@ -87,7 +87,7 @@ Optional settings in `cloudflare-worker/wrangler.toml`:
 One-liner (no `git clone` required; connects directly to `https://viewtu.be`, auto-generates `PROXY_TOKEN` if omitted, prefers `podman compose` over `podman-compose` / `docker compose` / `docker-compose`, and builds the image from scratch):
 
 ```sh
-curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.shhttps://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | sh
+curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | sh
 ```
 
 To pass the secret generated in step 1:

@@ -92,16 +92,10 @@ One-liner (no `git clone` required; connects directly to `https://viewtu.be`, au
 curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | sh
 ```
 
-To pass the secret generated in step 1:
-
-```sh
-curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | PROXY_TOKEN="<your-secret>" sh
-```
-
 Verify the relay sees the worker:
 
 ```sh
-curl -H "X-Proxy-Token: <your-secret>" https://viewtu.be/proxy-health
+curl https://viewtu.be/proxy-health
 ```
 
 ### 3. Configure ViewTube

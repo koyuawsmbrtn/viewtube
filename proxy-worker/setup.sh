@@ -5,19 +5,6 @@ REPO_ARCHIVE="${REPO_ARCHIVE:-https://codeberg.org/koyuspace/viewtube/archive/ma
 WORKER_URL="${WORKER_URL:-https://viewtu.be}"
 INSTALL_DIR="${INSTALL_DIR:-./viewtube-proxy-worker}"
 
-generate_secret() {
-	if command -v openssl >/dev/null 2>&1; then
-		openssl rand -hex 32
-	elif [ -r /dev/urandom ] && command -v od >/dev/null 2>&1; then
-		od -An -tx1 -N32 /dev/urandom | tr -d ' \n'
-	elif command -v python3 >/dev/null 2>&1; then
-		python3 -c 'import secrets; print(secrets.token_hex(32))'
-	else
-		echo "[setup] error: need openssl, od, or python3 to generate PROXY_TOKEN" >&2
-		exit 1
-	fi
-}
-
 detect_compose() {
 	if command -v podman >/dev/null 2>&1 && podman compose version >/dev/null 2>&1; then
 		COMPOSE_CMD="podman compose"
@@ -60,18 +47,6 @@ fi
 
 cd "$WORK_DIR"
 
-GENERATED=0
-if [ -z "${PROXY_TOKEN:-}" ] && [ -f .env ]; then
-	existing="$(grep -E '^PROXY_TOKEN=' .env | head -n 1 | cut -d= -f2- || true)"
-	if [ -n "$existing" ]; then
-		PROXY_TOKEN="$existing"
-	fi
-fi
-if [ -z "${PROXY_TOKEN:-}" ]; then
-	PROXY_TOKEN="$(generate_secret)"
-	GENERATED=1
-fi
-
 umask 077
 cat > .env <<EOF
 WORKER_URL=$WORKER_URL
@@ -90,11 +65,7 @@ echo "================================================================"
 echo "ViewTube proxy worker is starting!"
 echo "  Directory:  $(pwd)"
 echo "  Relay URL:  $WORKER_URL"
-if [ "$GENERATED" -eq 1 ]; then
-	echo "  Generated PROXY_TOKEN (save this!):"
-	echo "    $PROXY_TOKEN"
-fi
 echo ""
 echo "Check relay health:"
-echo "  curl -H \"X-Proxy-Token: $PROXY_TOKEN\" $WORKER_URL/proxy-health"
+echo "  curl $WORKER_URL/proxy-health
 echo "================================================================"

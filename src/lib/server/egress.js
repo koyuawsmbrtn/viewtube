@@ -92,7 +92,8 @@ export class WorkerProxyDispatcher extends Dispatcher {
 
 	markSuccess() {
 		if (this.failures > 0 || this.openUntil > 0) {
-			console.log('[egress] proxy worker recovered');
+			bumpEgressVersion();
+			console.log('[egress] proxy worker recovered; cleared cached YouTube sessions');
 		}
 		this.failures = 0;
 		this.openUntil = 0;
@@ -204,9 +205,13 @@ export class WorkerProxyDispatcher extends Dispatcher {
 			/** @param {number} statusCode @param {any} rawHeaders @param {any} resume @param {string} statusMessage */
 			onHeaders: (statusCode, rawHeaders, resume, statusMessage) => {
 				const via = headerValue(rawHeaders, 'x-viewtube-proxy-via');
-				const relayFailure = statusCode === 503 || statusCode === 504 || (statusCode === 502 && via !== 'worker');
+				const relayMissing = (statusCode === 404 || statusCode === 405) && !via;
+				const relayFailure = statusCode === 503 || statusCode === 504 || (statusCode === 502 && via !== 'worker') || relayMissing;
 				if (relayFailure) {
-					this.markFailure(`HTTP ${statusCode}`);
+					const reason = relayMissing
+						? `HTTP ${statusCode} (no proxy relay at ${this.workerOrigin} — is the Cloudflare Worker deployed and the domain orange-clouded/proxied?)`
+						: `HTTP ${statusCode}`;
+					this.markFailure(reason);
 					if (canRetry && retryDirect()) return true;
 				} else {
 					this.markSuccess();
@@ -254,12 +259,21 @@ export const egressContext = new AsyncLocalStorage();
 
 const g = /** @type {any} */ (globalThis);
 
-/** @type {{ prefix: string | null, salts: Map<string, number>, agents: Map<string, Agent> }} */
+/** @type {{ prefix: string | null, salts: Map<string, number>, agents: Map<string, Agent>, version: number }} */
 const state = (g.__viewtubeEgressState ??= {
 	prefix: null,
 	salts: new Map(),
-	agents: new Map()
+	agents: new Map(),
+	version: 0
 });
+
+export function egressVersion() {
+	return state.version;
+}
+
+function bumpEgressVersion() {
+	state.version += 1;
+}
 
 /** @param {string} ip */
 export function expand(ip) {

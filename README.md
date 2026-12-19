@@ -71,6 +71,8 @@ ViewTube Server --(HTTPS)--> Cloudflare Worker Relay <--(outbound WSS)-- Rust Pr
 
 ### 1. Deploy the Cloudflare Worker relay
 
+> **Prerequisite:** In Cloudflare → **DNS → Records**, set the `viewtu.be` `A` record to **Proxied** (orange cloud) with SSL/TLS mode **Full (strict)**. Worker routes (`viewtu.be/connect*`, `viewtu.be/proxy*`, `viewtu.be/proxy-health*`) do not run on DNS-only (grey cloud) records — traffic goes straight to Caddy and returns `404`.
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koyuawsmbrtn/viewtube/tree/main/cloudflare-worker)
 
 Optional settings in `cloudflare-worker/wrangler.toml`:

@@ -3,6 +3,7 @@ import { getSession, updateTokens } from './auth.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { getRequestEvent } from '$app/server';
 import { withoutBlocked } from './blocklist.js';
+import { egressVersion } from './egress.js';
 import './jsruntime.js';
 
 Log.setLevel(Log.Level.NONE);
@@ -11,6 +12,16 @@ Log.setLevel(Log.Level.NONE);
 const anon = new Map();
 /** @type {Map<string, Promise<Innertube>>} */
 const authed = new Map();
+let seenEgressVersion = egressVersion();
+
+function syncEgressVersion() {
+	const v = egressVersion();
+	if (v !== seenEgressVersion) {
+		seenEgressVersion = v;
+		anon.clear();
+		authed.clear();
+	}
+}
 
 export function hl() {
 	const locale = getLocale();
@@ -45,6 +56,7 @@ export function region() {
 }
 
 export function client() {
+	syncEgressVersion();
 	const lang = hl();
 	const location = region();
 	return cached(anon, `${lang}:${location}`, () =>
@@ -57,6 +69,7 @@ export function client() {
  * @returns {Promise<Innertube | null>}
  */
 export async function authedClient(sid) {
+	syncEgressVersion();
 	const s = getSession(sid);
 	if (!sid || !s || (!s.cookie && !s.tokens)) return null;
 	const lang = hl();

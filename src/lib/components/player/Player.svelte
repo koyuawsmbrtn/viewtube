@@ -1,5 +1,5 @@
 <script>
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { playback, upNext } from '#lib/state/player.svelte.js';
 	import { settings } from '#lib/state/settings.svelte.js';
@@ -8,7 +8,6 @@
 	import { ui } from '#lib/state/ui.svelte.js';
 	import { Engine } from './engine.js';
 	import { auth, refreshAuth } from '#lib/state/auth.svelte.js';
-	import { startBridge, bridgeSettled } from '#lib/state/bridge.svelte.js';
 	import { Segments } from './segments.svelte.js';
 	import { videoItem } from './videoItem.js';
 	import { updateMediaSession, updatePosition } from './mediaSession.js';
@@ -87,16 +86,9 @@
 	});
 
 	let wallRetries = 0;
-	const sabrFailed = new Set();
-	let sabrActive = false;
 
 	/** @param {import('#lib/api.js').VideoDetails} v @param {Error & { status?: number }} e */
 	function onPlaybackError(v, e) {
-		if (sabrActive && v.id === video?.id && !sabrFailed.has(v.id)) {
-			sabrFailed.add(v.id);
-			load(v, media?.currentTime ?? 0);
-			return;
-		}
 		if (e.status === 403 && !v.live && wallRetries < 2 && v.id === video?.id) {
 			wallRetries++;
 			const at = media?.currentTime ?? 0;
@@ -123,19 +115,11 @@
 			return;
 		}
 		engine ??= new Engine(/** @type {HTMLVideoElement} */ (media));
-		startBridge();
-		await bridgeSettled();
 		if (!auth.loaded) await refreshAuth();
 		if (v.id !== video?.id) return;
-		const viaBrowser = !sabrFailed.has(v.id) && auth.state.method === 'extension';
-		const useSabr = !v.hls && viaBrowser;
-		sabrActive = viaBrowser;
 		try {
-			const live = v.hls && viaBrowser ? await import('./sabr/session.js').then((s) => s.liveManifest(v.id)) : v.hls;
-			await engine.load(live ?? (fresh ? `${v.dash}?fresh=1` : v.dash), {
+			await engine.load(v.hls ?? (fresh ? `${v.dash}?fresh=1` : v.dash), {
 				live: !!v.hls,
-				liveDirect: !!v.hls && viaBrowser,
-				sabr: useSabr ? v.id : undefined,
 				start,
 				maxHeight: v.music ? 'auto' : settings.quality,
 				onerror: (e) => onPlaybackError(v, e),
@@ -152,11 +136,6 @@
 				() => ((paused = true), (starting = false))
 			);
 		} catch (e) {
-			if (viaBrowser && v.id === video?.id) {
-				sabrFailed.add(v.id);
-				console.warn('SABR playback failed, using the server path', e);
-				return load(v, start, fresh);
-			}
 			error = /** @type {Error} */ (e).message || m.playback_error();
 			starting = false;
 		}
@@ -164,13 +143,6 @@
 		if (v.live) return;
 		sb.load(v.id, () => v.id === video?.id);
 	}
-
-	$effect(() => {
-		if (auth.state.method !== 'extension') return;
-		untrack(() => {
-			if (error && video && !video.unplayable && !sabrFailed.has(video.id)) load(video, media?.currentTime ?? 0);
-		});
-	});
 
 	onDestroy(() => engine?.destroy());
 

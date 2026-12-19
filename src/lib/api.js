@@ -19,7 +19,7 @@
  *   authorThumbnail: string, authorVerified: boolean, subscribers: string, subscribed: boolean,
  *   liked: boolean, views: number, likes: number, published: string, relativeDate: string,
  *   lengthSeconds: number, live: boolean, keywords: string[], dash: string, chapters: Chapter[],
- *   category: string, music: boolean, hls: string | null, upcoming: boolean, startsAt: number | null, reminder: boolean | null, unplayable: { reason: string, kind: import('#lib/utils/unavailable.js').UnavailableKind } | null,
+ *   category: string, music: boolean, hls: string | null, upcoming: boolean, startsAt: number | null, unplayable: { reason: string, kind: import('#lib/utils/unavailable.js').UnavailableKind } | null,
  *   storyboard: Storyboard | null, captions: CaptionTrack[],
  *   translationLanguages: {lang: string, label: string}[], related: Item[], nextId: string | null }} VideoDetails
  * @typedef {{ start: number, end: number, category: string, action: string, uuid: string }} Segment
@@ -28,7 +28,7 @@
  * @typedef {{ kind: 'text' | 'paid' | 'sticker' | 'member', id: string, author: string, authorId: string, photo: string,
  *   badges: ChatBadge[], message: ChatRun[], time: number, amount?: string, color?: string, headerColor?: string,
  *   sticker?: string, header?: string }} ChatItem
- * @typedef {{ signedIn: boolean, method?: 'google' | 'cookie' | 'extension',
+ * @typedef {{ signedIn: boolean, method?: 'google' | 'cookie',
  *   account?: { name: string, photo: string, handle: string },
  *   pending?: { code: string, url: string, expires: number, status: 'pending' | 'error', error?: string } | null }} AuthState
  */

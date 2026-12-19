@@ -3,15 +3,12 @@
 	import { api } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { Icon } from '#lib/components/ui/index.js';
-	import { reminderSet, toggleReminder } from '#lib/state/reminders.svelte.js';
 
 	/** @type {{ video: import('#lib/api.js').VideoDetails }} */
 	let { video } = $props();
 
 	let now = $state(Date.now());
 	const left = $derived(video.startsAt ? Math.max(0, video.startsAt - now) : null);
-	const on = $derived(reminderSet(video.id, video.reminder));
 
 	$effect(() => {
 		const t = setInterval(() => (now = Date.now()), 1000);
@@ -58,15 +55,6 @@
 		{:else}
 			<p class="text-lg font-medium sm:text-2xl">{m.upcoming_starting({ author: video.author })}</p>
 			<p class="text-sm text-white/80">{m.upcoming_starting_hint()}</p>
-		{/if}
-		{#if video.reminder !== null}
-			<button
-				type="button"
-				class={['mt-4 flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition', on ? 'bg-white/20 hover:bg-white/30' : 'bg-white text-black hover:bg-white/90']}
-				onclick={() => toggleReminder(video.id, video.reminder)}
-			>
-				<Icon name={on ? 'bellRing' : 'bell'} size={20} />{on ? m.notification_on() : m.notify_me()}
-			</button>
 		{/if}
 	</div>
 </div>

@@ -25,14 +25,10 @@ export class Engine {
 
 	/** @type {((e: Error & { status?: number }) => void) | undefined} */
 	#onerror;
-	/** @type {{ dispose: () => void } | null} */
-	#sabr = null;
-	/** @type {any} */
-	#liveFilter = null;
 
 	/**
 	 * @param {string} manifestUrl
-	 * @param {{ start?: number, live?: boolean, liveDirect?: boolean, sabr?: string, maxHeight?: number | 'auto', onerror?: (e: Error & { status?: number }) => void, onadaptation?: () => void }} opts
+	 * @param {{ start?: number, live?: boolean, maxHeight?: number | 'auto', onerror?: (e: Error & { status?: number }) => void, onadaptation?: () => void }} opts
 	 */
 	async load(manifestUrl, opts = {}) {
 		this.#onerror = opts.onerror;
@@ -49,21 +45,6 @@ export class Engine {
 			this.#player.addEventListener('error', (/** @type {any} */ e) => this.#onerror?.(explain(e.detail)));
 			this.#player.addEventListener('adaptation', () => opts.onadaptation?.());
 			this.#player.addEventListener('variantchanged', () => opts.onadaptation?.());
-		}
-		this.#sabr?.dispose();
-		this.#sabr = null;
-		if (this.#liveFilter) this.#player.getNetworkingEngine()?.unregisterResponseFilter(this.#liveFilter);
-		this.#liveFilter = null;
-		if (opts.liveDirect) {
-			const { liveFilter } = await import('./sabr/session.js');
-			this.#liveFilter = liveFilter(shaka);
-			this.#player.getNetworkingEngine()?.registerResponseFilter(this.#liveFilter);
-		}
-		if (opts.sabr) {
-			const { sabrSession } = await import('./sabr/session.js');
-			const session = await sabrSession(shaka, this.#player, opts.sabr);
-			this.#sabr = session.adapter;
-			manifestUrl = session.manifest;
 		}
 		try {
 			if (opts.live) await this.#player.load(manifestUrl, null, 'application/x-mpegurl');
@@ -177,8 +158,6 @@ export class Engine {
 	}
 
 	async destroy() {
-		this.#sabr?.dispose();
-		this.#sabr = null;
 		await this.#player?.destroy();
 		this.#player = null;
 	}

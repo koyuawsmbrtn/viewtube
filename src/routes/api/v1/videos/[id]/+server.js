@@ -1,11 +1,9 @@
 import { json, error } from '@sveltejs/kit';
 import { playbackClient } from '#lib/server/playback.js';
-import { authedClient, bridgedClient, clientFor, isTvSession, normalizeAll } from '#lib/server/yt.js';
+import { authedClient, clientFor, isTvSession, normalizeAll } from '#lib/server/yt.js';
 import { tvVideoState } from '#lib/server/tv.js';
 import { sessionId } from '#lib/server/auth.js';
 import { AUTO_GENERATED } from '#lib/server/music.js';
-import { bridgeLoggedIn } from '#lib/server/bridge.js';
-import { reminderOn } from '#lib/server/upcoming.js';
 import { classify } from '#lib/utils/unavailable.js';
 import { rotate, egressContext } from '#lib/server/egress.js';
 
@@ -90,7 +88,6 @@ export async function GET({ params, url, cookies }) {
 		error(kind === 'bot' ? 429 : 404, { message: ps.reason ?? 'Video unavailable', kind, videoId: params.id });
 	}
 
-	const reminder = b.is_upcoming && sid && bridgeLoggedIn(sid) ? await reminderOn(await bridgedClient(sid), params.id).catch(() => null) : null;
 	const owner = info.secondary_info?.owner;
 	const avatars = owner?.author?.thumbnails ?? [];
 	const related = normalizeAll(info.watch_next_feed ?? []);
@@ -122,7 +119,6 @@ export async function GET({ params, url, cookies }) {
 			hls: b.is_live ? `/api/v1/manifest/hls/${params.id}` : null,
 			upcoming: !!b.is_upcoming,
 			startsAt: b.is_upcoming && b.start_timestamp ? new Date(b.start_timestamp).getTime() : null,
-			reminder,
 			unplayable:
 				!b.is_upcoming && info.playability_status?.status && info.playability_status.status !== 'OK'
 					? { reason: info.playability_status.reason ?? 'Video unavailable', kind: classify(info.playability_status.status, info.playability_status.reason) }

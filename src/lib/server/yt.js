@@ -2,7 +2,6 @@ import { Innertube, ClientType, Log, UniversalCache } from 'youtubei.js';
 import { getSession, updateTokens } from './auth.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { getRequestEvent } from '$app/server';
-import { bridged, bridgeLoggedIn, bridgeFetch } from './bridge.js';
 import { withoutBlocked } from './blocklist.js';
 import './jsruntime.js';
 
@@ -12,29 +11,6 @@ Log.setLevel(Log.Level.NONE);
 const anon = new Map();
 /** @type {Map<string, Promise<Innertube>>} */
 const authed = new Map();
-/** @type {Map<string, Promise<Innertube>>} */
-const viaBrowser = new Map();
-
-/** @param {string} sid */
-export function bridgedClient(sid) {
-	const lang = hl();
-	const loggedIn = bridgeLoggedIn(sid);
-	return cached(viaBrowser, `${sid}:${lang}:${loggedIn}`, () =>
-		Innertube.create({
-			lang,
-			location: region(),
-			fetch: bridgeFetch(sid),
-			cookie: loggedIn ? 'SAPISID=bridge; __Secure-3PAPISID=bridge' : undefined,
-			generate_session_locally: false,
-			cache: new UniversalCache(false)
-		})
-	);
-}
-
-/** @param {string} sid */
-export function forgetBridged(sid) {
-	for (const k of viaBrowser.keys()) if (k.startsWith(`${sid}:`)) viaBrowser.delete(k);
-}
 
 export function hl() {
 	const locale = getLocale();
@@ -81,7 +57,6 @@ export function client() {
  * @returns {Promise<Innertube | null>}
  */
 export async function authedClient(sid) {
-	if (bridgeLoggedIn(sid)) return bridgedClient(/** @type {string} */ (sid));
 	const s = getSession(sid);
 	if (!sid || !s || (!s.cookie && !s.tokens)) return null;
 	const lang = hl();
@@ -104,14 +79,12 @@ export async function authedClient(sid) {
 
 /** @param {string | undefined} sid */
 export function isTvSession(sid) {
-	if (bridgeLoggedIn(sid)) return false;
 	const s = getSession(sid);
 	return !!s?.tokens && !s.cookie;
 }
 
 /** @param {string | undefined} sid */
 export async function clientFor(sid) {
-	if (bridged(sid)) return bridgedClient(/** @type {string} */ (sid));
 	if (isTvSession(sid)) return client();
 	return (await authedClient(sid).catch(() => null)) ?? (await client());
 }

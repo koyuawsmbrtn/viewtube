@@ -1,4 +1,3 @@
-import { api } from '#lib/api.js';
 import { persisted } from './persisted.svelte.js';
 
 /**
@@ -32,13 +31,9 @@ export function localMatches(prefix, limit = 8) {
 /** @param {string} q */
 export const isRemoved = (q) => store.removed.includes(key(q));
 
-/**
- * @param {string} q
- * @param {string} [remove]
- */
-export async function forgetSearch(q, remove) {
+/** @param {string} q */
+export function forgetSearch(q) {
 	const k = key(q);
 	store.entries = store.entries.filter((e) => key(e.q) !== k);
 	store.removed = [k, ...store.removed.filter((r) => r !== k)].slice(0, 200);
-	if (remove) await api('/suggestions', { method: 'DELETE', body: JSON.stringify({ remove }) }).catch(() => {});
 }

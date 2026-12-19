@@ -70,9 +70,6 @@
 		{#if offerSignIn}
 			<Button variant="inverse" icon="account" onclick={() => (ui.signInOpen = true)}>{m.sign_in()}</Button>
 		{/if}
-		{#if kind === 'bot'}
-			<Button variant="tonal" icon="extension" href="/extension">{m.get_extension()}</Button>
-		{/if}
 		{#if kind === 'members' && channelId}
 			<Button variant="tonal" icon="star" href={`https://www.youtube.com/channel/${channelId}/join`} target="_blank" rel="noopener noreferrer">{m.join_channel()}</Button>
 		{/if}

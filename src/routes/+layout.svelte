@@ -19,7 +19,6 @@
 	import { loadAccountSubs, clearAccountSubs } from '#lib/state/subscriptions.svelte.js';
 	import { settings } from '#lib/state/settings.svelte.js';
 	import { ui } from '#lib/state/ui.svelte.js';
-	import { startBridge } from '#lib/state/bridge.svelte.js';
 
 	/** @type {{ children: import('svelte').Snippet }} */
 	let { children } = $props();
@@ -44,7 +43,6 @@
 
 	onMount(() => {
 		refreshAuth();
-		startBridge();
 	});
 
 	$effect(() => {

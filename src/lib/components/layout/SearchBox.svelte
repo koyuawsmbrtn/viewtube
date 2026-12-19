@@ -75,9 +75,9 @@
 	}
 
 	/** @param {Item} it */
-	async function remove(it) {
+	function remove(it) {
 		remote = remote.filter((r) => r.text !== it.text);
-		await forgetSearch(it.text, it.remove);
+		forgetSearch(it.text);
 	}
 
 	/** @param {KeyboardEvent} e */

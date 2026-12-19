@@ -1,5 +1,4 @@
 import { Innertube } from 'youtubei.js';
-import { bridgeFetch } from './bridge.js';
 
 export const PLAYBACK_CLIENTS = /** @type {const} */ (['VISIONOS', 'IOS', 'ANDROID_VR']);
 
@@ -28,21 +27,3 @@ export function reroll() {
 }
 
 export const WALL_BYTES = 1_000_000;
-
-/** @type {Map<string, Promise<Innertube>>} */
-const browserIdentities = new Map();
-
-/**
- * @param {string} sid
- * @param {boolean} [fresh]
- */
-export function browserPlaybackClient(sid, fresh = false) {
-	if (fresh) browserIdentities.delete(sid);
-	let p = browserIdentities.get(sid);
-	if (!p) {
-		p = Innertube.create({ generate_session_locally: false, fetch: bridgeFetch(sid) });
-		p.catch(() => browserIdentities.delete(sid));
-		browserIdentities.set(sid, p);
-	}
-	return p;
-}

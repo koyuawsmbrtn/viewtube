@@ -105,21 +105,7 @@
 	<a href="https://more.ko-fi.com/privacy" target="_blank" rel="noopener noreferrer">more.ko-fi.com/privacy</a>
 </p>
 
-<h2>7. Browser extension</h2>
-<p>
-	The optional ViewTube extension lets ViewTube reach YouTube through your own browser. It then works like this:
-</p>
-<ul>
-	<li>Requests to YouTube are sent from your browser, with your IP address and, if you are signed in to YouTube there, your account.</li>
-	<li>Your YouTube cookies stay in your browser and are never sent to us.</li>
-	<li>
-		YouTube's answers are passed to our server so it can build the pages. They are processed in memory and not stored.
-	</li>
-	<li>Video streams are loaded by your browser directly from Google.</li>
-	<li>The extension stores only your ViewTube address and whether YouTube links should open in ViewTube.</li>
-</ul>
-
-<h2>8. How long data is kept</h2>
+<h2>7. How long data is kept</h2>
 <ul>
 	<li>Sign in tokens: until you sign out</li>
 	<li>Technical data: not stored, there are no access logs</li>
@@ -127,7 +113,7 @@
 	<li>Longer only where the law requires it</li>
 </ul>
 
-<h2>9. Your rights</h2>
+<h2>8. Your rights</h2>
 <p>Under the GDPR you have the right to:</p>
 <ul>
 	<li>Access the data we store about you</li>
@@ -143,13 +129,13 @@
 	Schleswig-Holstein (<a href="https://www.datenschutzzentrum.de" target="_blank" rel="noopener noreferrer">datenschutzzentrum.de</a>).
 </p>
 
-<h2>10. Security</h2>
+<h2>9. Security</h2>
 <p>
 	Connections to ViewTube are encrypted (HTTPS), stored sign in tokens are accessible only to the server, and access to the server is
 	restricted.
 </p>
 
-<h2>11. Changes to this privacy policy</h2>
+<h2>10. Changes to this privacy policy</h2>
 <p>We may update this privacy policy. Changes will be published on this page.</p>
 
 <p class="text-fg-muted text-sm">Version 1 from December 17, 2026</p>

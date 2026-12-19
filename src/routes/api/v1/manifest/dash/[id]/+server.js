@@ -1,16 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { playbackClient, browserPlaybackClient, reroll, PLAYBACK_CLIENTS } from '#lib/server/playback.js';
-import { bridged } from '#lib/server/bridge.js';
-import { sessionId } from '#lib/server/auth.js';
+import { playbackClient, reroll, PLAYBACK_CLIENTS } from '#lib/server/playback.js';
 
 /** @type {import('./$types').RequestHandler} */
-export async function GET({ params, url, cookies }) {
+export async function GET({ params, url }) {
 	if (!/^[\w-]{11}$/.test(params.id)) error(400, 'Bad video id');
-	const sid = sessionId(cookies, url);
-	const direct = bridged(sid);
-	const fresh = url.searchParams.has('fresh');
-	if (fresh && !direct) reroll();
-	const yt = direct ? await browserPlaybackClient(/** @type {string} */ (sid), fresh) : await playbackClient();
+	if (url.searchParams.has('fresh')) reroll();
+	const yt = await playbackClient();
 	let lastErr = 'No playable streams';
 	for (const c of PLAYBACK_CLIENTS) {
 		try {
@@ -21,7 +16,6 @@ export async function GET({ params, url, cookies }) {
 			}
 			const mpd = await info.toDash({
 				url_transformer: (u) => {
-					if (direct) return u;
 					const p = new URL('/videoplayback', url.origin);
 					p.search = u.search;
 					p.searchParams.set('host', u.host);

@@ -2,7 +2,6 @@ import { json, error } from '@sveltejs/kit';
 import { Innertube, UniversalCache } from 'youtubei.js';
 import { sessionId, getSession, setSession, clearSession } from '#lib/server/auth.js';
 import { authedClient, forgetAuthed } from '#lib/server/yt.js';
-import { bridgeLoggedIn } from '#lib/server/bridge.js';
 
 /** @type {Map<string, {code: string, url: string, expires: number, status: 'pending'|'error', error?: string}>} */
 const pending = new Map();
@@ -35,10 +34,6 @@ async function accountInfo(sid) {
 export async function GET({ cookies, url }) {
 	const sid = sessionId(cookies, url);
 	const s = getSession(sid);
-	if (sid && bridgeLoggedIn(sid)) {
-		const { name, photo, handle } = await accountInfo(sid);
-		return json({ signedIn: true, method: 'extension', account: { name, photo, handle } });
-	}
 	if (sid && s && (s.tokens || s.cookie)) {
 		const { name, photo, handle } = await accountInfo(sid);
 		return json({ signedIn: true, method: s.cookie ? 'cookie' : 'google', account: { name, photo, handle } });

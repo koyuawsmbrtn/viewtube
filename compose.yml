@@ -12,6 +12,9 @@ services:
       VIEWTUBE_IPV6_ROTATION: "1"
       # VIEWTUBE_IPV6_PREFIX: "2a01:4f9:c012:abcd::/64"
       # VIEWTUBE_PROXY: "http://user:password@proxy.example:8080"
+      # VIEWTUBE_PROXY_WORKER: "https://viewtu.be"
+      # VIEWTUBE_PROXY_TOKEN: "replace-with-a-random-secret"
+      # VIEWTUBE_PROXY_FALLBACK: "1"
     volumes:
       - data:/data
       - ./blocked-videos.json:/app/blocked-videos.json:ro

@@ -1,0 +1,23 @@
+name = "viewtube-proxy-relay"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+routes = [
+  { pattern = "viewtu.be/connect*", zone_name = "viewtu.be" },
+  { pattern = "viewtu.be/proxy*", zone_name = "viewtu.be" },
+  { pattern = "viewtu.be/proxy-health*", zone_name = "viewtu.be" }
+]
+
+[vars]
+ALLOW_DIRECT = "false"
+HEADER_TIMEOUT_MS = "8000"
+IDLE_TIMEOUT_MS = "30000"
+MAX_PENDING = "128"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "ProxyRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ProxyRelay"]

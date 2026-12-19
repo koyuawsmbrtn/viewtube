@@ -16,6 +16,8 @@ Thumbs.db
 # Env
 .env
 .env.*
+.dev.vars
+!.dev.vars.example
 !.env.example
 !.env.test
 
@@ -28,3 +30,6 @@ project.inlang/cache/
 
 # Runtime data (sessions with sign in tokens)
 /.data
+
+# Rust proxy worker build output
+/proxy-worker/target

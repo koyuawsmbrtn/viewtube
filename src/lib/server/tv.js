@@ -273,9 +273,10 @@ export function rememberSubscribed(sid, id, value) {
  * @param {any} yt
  * @param {string} videoId
  * @param {string} commentId
+ * @param {boolean} [like]
  */
-export async function tvLikeComment(yt, videoId, commentId) {
-	const action = new Proto().varint(1, 5).varint(2, 2).string(3, commentId).string(5, videoId).encode();
+export async function tvLikeComment(yt, videoId, commentId, like = true) {
+	const action = new Proto().varint(1, like ? 5 : 6).varint(2, 2).string(3, commentId).string(5, videoId).encode();
 	await yt.actions.execute('/comment/perform_comment_action', { actions: [action] });
 }
 

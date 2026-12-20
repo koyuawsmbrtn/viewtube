@@ -22,6 +22,7 @@
 	import PlayerContextMenu from './PlayerContextMenu.svelte';
 	import SegmentPrompt from './SegmentPrompt.svelte';
 	import MusicStage from './music/MusicStage.svelte';
+	import ScrubPreview from './ScrubPreview.svelte';
 
 	/** @type {{ startAt?: number }} */
 	let { startAt = 0 } = $props();
@@ -55,6 +56,8 @@
 	let statsOpen = $state(false);
 	let fullscreen = $state(false);
 	let scrubbing = $state(false);
+	/** @type {number | null} */ let scrubTime = $state(null);
+	let resumeAfterScrub = $state(false);
 	/** @type {{ x: number, y: number } | null} */ let contextMenu = $state(null);
 	/** @type {{ icon: import('#lib/components/ui/icons.js').IconName, text?: string, key: number } | null} */ let flash = $state(null);
 	/** @type {number | null} */ let sleepAt = $state(null);
@@ -162,8 +165,26 @@
 	/** @param {number} t */
 	function seek(t) {
 		if (!media) return;
-		media.currentTime = Math.min(Math.max(t, 0), duration || t);
+		const target = Math.min(Math.max(t, 0), duration || t);
+		media.currentTime = target;
+		time = target;
 		ended = false;
+	}
+
+	/** @param {number | null} t */
+	function scrubTo(t) {
+		if (!media) return;
+		if (t == null) {
+			if (resumeAfterScrub) media.play();
+			scrubTime = null;
+			resumeAfterScrub = false;
+			return;
+		}
+		if (scrubTime == null) {
+			resumeAfterScrub = !media.paused;
+			media.pause();
+		}
+		scrubTime = t;
 	}
 
 	/** @param {number} delta */
@@ -416,9 +437,13 @@
 				<MusicStage videoId={video.id} {media} compact={playerWidth < 640} onseek={seek} onbackground={onsurface} />
 			{/if}
 
+			{#if scrubTime != null && video.storyboard}
+				<ScrubPreview storyboard={video.storyboard} time={scrubTime} width={playerWidth} height={playerHeight} />
+			{/if}
+
 			<CaptionsOverlay track={captions.track} raised={showControls} {playerHeight} />
 
-			<PlayerOverlays {video} loading={waiting && (!paused || starting) && !error} {flash} {error} onretry={() => video && load(video, time)} />
+			<PlayerOverlays {video} loading={waiting && (!paused || starting) && !error && scrubTime == null} {flash} {error} onretry={() => video && load(video, time)} />
 
 			{#if statsOpen}
 				<StatsPanel {engine} videoId={video.id} {media} onclose={() => (statsOpen = false)} />
@@ -470,10 +495,10 @@
 			<PlayerControls
 				{video}
 				visible={showControls}
-				{paused}
+				paused={scrubTime != null ? !resumeAfterScrub : paused}
 				{ended}
 				{fullscreen}
-				{time}
+				time={scrubTime ?? time}
 				{duration}
 				{buffered}
 				live={{ start: liveStart, end: liveEnd, atEdge: atLiveEdge }}
@@ -483,6 +508,7 @@
 				bind:settingsOpen
 				bind:scrubbing
 				onseek={seek}
+				onscrub={scrubTo}
 				ontoggleplay={togglePlay}
 				onnext={playNext}
 				onprevious={playPrevious}

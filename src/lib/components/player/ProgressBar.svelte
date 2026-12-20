@@ -1,6 +1,7 @@
 <script>
 	import { clock } from '#lib/utils/format.js';
 	import { SEGMENT_COLORS } from '#lib/state/settings.svelte.js';
+	import { storyboardFrame } from './storyboard.js';
 
 	/**
 	 * @type {{
@@ -12,9 +13,10 @@
 	 *   storyboard: import('#lib/api.js').Storyboard | null,
 	 *   onseek: (time: number) => void,
 	 *   onscrubbing: (scrubbing: boolean) => void,
+	 *   onscrub?: (time: number | null) => void,
 	 *   }}
 	 */
-	let { duration, time, buffered, chapters, segments, storyboard, onseek, onscrubbing } = $props();
+	let { duration, time, buffered, chapters, segments, storyboard, onseek, onscrubbing, onscrub } = $props();
 
 	/** @type {HTMLDivElement | undefined} */
 	let bar = $state();
@@ -32,6 +34,7 @@
 	let releaseTimer;
 
 	const shown = $derived(scrub ?? time);
+	const framed = $derived(!!storyboard && !!onscrub);
 
 	$effect(() => {
 		if (!dragging && scrub != null && Math.abs(time - scrub) < 0.5) scrub = null;
@@ -66,6 +69,10 @@
 	}
 
 	function throttledSeek() {
+		if (framed) {
+			onscrub?.(scrub);
+			return;
+		}
 		const wait = 120 - (performance.now() - lastSeek);
 		if (wait <= 0) flush();
 		else seekTimer ??= setTimeout(flush, wait);
@@ -93,31 +100,15 @@
 	function up(e) {
 		if (!dragging) return;
 		dragging = false;
-		onscrubbing(false);
 		scrub = timeAt(e);
 		flush();
+		if (framed) onscrub?.(null);
+		onscrubbing(false);
 		releaseTimer = setTimeout(() => (scrub = null), 1500);
 		if (e.pointerType !== 'mouse') hover = null;
 	}
 
-	/** @param {number} t */
-	function frame(t) {
-		const sb = storyboard;
-		if (!sb) return null;
-		const index = Math.min(Math.floor(t / sb.interval), sb.count - 1);
-		const perSheet = sb.columns * sb.rows;
-		const sheet = Math.floor(index / perSheet);
-		const pos = index % perSheet;
-		return {
-			url: sb.template.replace('$M', String(sheet)),
-			x: (pos % sb.columns) * sb.width,
-			y: Math.floor(pos / sb.columns) * sb.height,
-			w: sb.width,
-			h: sb.height,
-			sheetW: sb.columns * sb.width
-		};
-	}
-	const preview = $derived(hover == null ? null : frame(hover));
+	const preview = $derived(hover == null ? null : storyboardFrame(storyboard, hover));
 	const previewW = $derived(preview ? Math.min(preview.w, 200) : 0);
 	const scale = $derived(preview ? previewW / preview.w : 1);
 	const tooltipX = $derived(Math.min(Math.max(hoverX, previewW / 2 + 4), barWidth - previewW / 2 - 4));

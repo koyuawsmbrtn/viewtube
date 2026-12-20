@@ -20,6 +20,7 @@
 	 *   settingsOpen: boolean,
 	 *   scrubbing: boolean,
 	 *   onseek: (t: number) => void,
+	 *   onscrub: (t: number | null) => void,
 	 *   ontoggleplay: () => void,
 	 *   onnext: () => void,
 	 *   onprevious: () => void,
@@ -44,6 +45,7 @@
 		settingsOpen = $bindable(),
 		scrubbing = $bindable(),
 		onseek,
+		onscrub,
 		ontoggleplay,
 		onnext,
 		onprevious,
@@ -82,6 +84,7 @@
 			{segments}
 			storyboard={video.music ? null : video.storyboard}
 			{onseek}
+			{onscrub}
 			onscrubbing={(s) => (scrubbing = s)}
 		/>
 	{/if}

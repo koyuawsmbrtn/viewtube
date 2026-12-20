@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { authedClient } from '#lib/server/yt.js';
+import { authedClient, rateVideo } from '#lib/server/yt.js';
 import { sessionId } from '#lib/server/auth.js';
 import { forgetSubscriptions, rememberSubscribed } from '#lib/server/tv.js';
 
@@ -12,9 +12,9 @@ export async function POST({ url, cookies, request }) {
 	if (typeof id !== 'string' || !/^[\w-]{11}$|^UC[\w-]{22}$/.test(id)) error(400, 'Bad id');
 	const i = yt.interact;
 	const run = {
-		like: () => i.like(id),
-		dislike: () => i.dislike(id),
-		removeRating: () => i.removeRating(id),
+		like: () => rateVideo(yt, 'like', id),
+		dislike: () => rateVideo(yt, 'dislike', id),
+		removeRating: () => rateVideo(yt, 'removelike', id),
 		subscribe: () => i.subscribe(id),
 		unsubscribe: () => i.unsubscribe(id)
 	}[/** @type {string} */ (action)];

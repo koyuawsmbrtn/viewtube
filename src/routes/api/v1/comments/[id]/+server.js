@@ -95,8 +95,7 @@ export async function PUT(event) {
 		await yt.actions.execute('/comment/perform_comment_action', { actions: [action] }).catch((e) => error(502, 'YouTube refused: ' + e.message));
 		return json({ ok: true });
 	}
-	if (body.like === false) error(501, 'Unliking is not supported');
-	await tvLikeComment(yt, event.params.id, body.commentId).catch((e) => error(502, 'YouTube refused the like: ' + e.message));
+	await tvLikeComment(yt, event.params.id, body.commentId, body.like !== false).catch((e) => error(502, 'YouTube refused the like: ' + e.message));
 	return json({ ok: true });
 }
 

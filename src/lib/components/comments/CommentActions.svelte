@@ -3,7 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { auth, isMine } from '#lib/state/auth.svelte.js';
 	import { ui } from '#lib/state/ui.svelte.js';
-	import { hasLiked, canUnlike, toggleCommentLike, likeCount } from '#lib/state/commentLikes.svelte.js';
+	import { hasLiked, toggleCommentLike, likeCount } from '#lib/state/commentLikes.svelte.js';
 
 	/**
 	 * @type {{
@@ -24,7 +24,7 @@
 
 	function like() {
 		if (!auth.state.signedIn) return (ui.signInOpen = true);
-		if (!liked || canUnlike(node)) toggleCommentLike(videoId, node);
+		toggleCommentLike(videoId, node);
 	}
 
 	async function remove() {
@@ -42,7 +42,7 @@
 </script>
 
 <div class="text-fg-muted -ms-2 mt-1 flex items-center gap-1 text-xs">
-	<button type="button" class={[pill, 'px-2', liked && 'text-accent']} title={liked ? (canUnlike(node) ? m.unlike() : m.comment_liked()) : m.like()} aria-pressed={liked} onclick={like}>
+	<button type="button" class={[pill, 'px-2', liked && 'text-accent']} title={liked ? m.unlike() : m.like()} aria-pressed={liked} onclick={like}>
 		<Icon name={liked ? 'heart' : 'heartOutline'} size={16} />{likeCount(node)}
 	</button>
 	{#if node.hearted}

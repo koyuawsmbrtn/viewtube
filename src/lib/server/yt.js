@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Innertube, ClientType, Log, UniversalCache } from 'youtubei.js';
 import { getSession, updateTokens } from './auth.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -73,7 +74,10 @@ export async function authedClient(sid) {
 	const s = getSession(sid);
 	if (!sid || !s || (!s.cookie && !s.tokens)) return null;
 	const lang = hl();
-	return cached(authed, `${sid}:${lang}`, async () => {
+	const key = `${sid}:${fingerprint(s)}:${lang}`;
+	authedSeen.set(key, Date.now());
+	sweepAuthed();
+	return cached(authed, key, async () => {
 		const yt = await Innertube.create({
 			lang,
 			location: region(),
@@ -103,7 +107,40 @@ export async function clientFor(sid) {
 }
 
 export function forgetAuthed(/** @type {string} */ sid) {
-	for (const key of authed.keys()) if (key.startsWith(sid + ':')) authed.delete(key);
+	for (const key of authed.keys()) if (key.startsWith(sid + ':')) {
+		authed.delete(key);
+		authedSeen.delete(key);
+	}
+}
+
+/** @type {Map<string, number>} */
+const authedSeen = new Map();
+const AUTHED_IDLE = 30 * 60 * 1000;
+let lastSweep = 0;
+
+function sweepAuthed() {
+	const now = Date.now();
+	if (now - lastSweep < 60_000) return;
+	lastSweep = now;
+	for (const [key, at] of authedSeen) {
+		if (now - at < AUTHED_IDLE) continue;
+		authedSeen.delete(key);
+		authed.delete(key);
+	}
+}
+
+/** @param {{ cookie?: string, tokens?: any }} s */
+function fingerprint(s) {
+	return createHash('sha256').update(s.cookie ?? s.tokens?.refresh_token ?? '').digest('base64url').slice(0, 16);
+}
+
+/**
+ * @param {Innertube} yt
+ * @param {'like' | 'dislike' | 'removelike'} kind
+ * @param {string} videoId
+ */
+export function rateVideo(yt, kind, videoId) {
+	return yt.actions.execute(`/like/${kind}`, { target: { videoId } });
 }
 
 /** @type {Map<string, {value: any, expires: number}>} */

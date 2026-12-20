@@ -11,13 +11,9 @@ const baseline = {};
 /** @param {{ id: string, liked?: boolean }} c */
 export const hasLiked = (c) => overrides[c.id] ?? c.liked ?? liked.ids.includes(c.id);
 
-/** @param {{ id: string, liked?: boolean, likeAction?: string, unlikeAction?: string }} c */
-export const canUnlike = (c) => !!c.unlikeAction;
-
 /** @param {string} videoId @param {{ id: string, liked?: boolean, likeAction?: string, unlikeAction?: string }} c */
 export async function toggleCommentLike(videoId, c) {
 	const like = !hasLiked(c);
-	if (!like && !c.unlikeAction) return;
 	const action = like ? c.likeAction : c.unlikeAction;
 	if (!(c.id in baseline)) baseline[c.id] = !like;
 	overrides[c.id] = like;

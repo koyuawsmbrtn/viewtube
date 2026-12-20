@@ -32,15 +32,15 @@
 </p>
 
 <h3>3.2 Sign in</h3>
-<p>If you sign in with Google, our server stores:</p>
-<ul>
-	<li>The sign in tokens Google issues for your account</li>
-	<li>A random session ID that links your browser to those tokens</li>
-</ul>
+<p>
+	If you sign in, our server stores nothing about your account. The sign in tokens Google issues for your account are kept only in a
+	cookie in your browser, which the page's scripts cannot read. Your browser sends that cookie with each request, and the server uses
+	it only while it handles that request.
+</p>
 <p>
 	With these, ViewTube loads your personal YouTube data (for example your subscriptions, history, playlists and recommendations)
 	and carries out the actions you choose (for example subscribing, liking or commenting) on your Google account. This data is loaded
-	when needed and is not kept by us. When you sign out, the stored tokens are deleted and the session ends.
+	when needed and is not kept by us. When you sign out, the cookie with your tokens is deleted and Google sign in tokens are revoked.
 </p>
 
 <h3>3.3 Data stored only in your browser</h3>
@@ -55,7 +55,8 @@
 <h2>4. Cookies</h2>
 <p>ViewTube uses only technically necessary cookies:</p>
 <ul>
-	<li><strong>vt_sid</strong>: your session ID (see 3.2), kept for up to one year</li>
+	<li><strong>vt_sid</strong>: a random session ID, kept for up to one year</li>
+	<li><strong>vt_auth</strong>: your sign in tokens (see 3.2), only while you are signed in, kept for up to one year</li>
 	<li><strong>vt_gl</strong>: the country you chose under Location, if you chose one</li>
 	<li><strong>PARAGLIDE_LOCALE</strong>: the language you chose</li>
 </ul>
@@ -107,7 +108,7 @@
 
 <h2>7. How long data is kept</h2>
 <ul>
-	<li>Sign in tokens: until you sign out</li>
+	<li>Sign in tokens: never on our server, in your browser until you sign out</li>
 	<li>Technical data: not stored, there are no access logs</li>
 	<li>Data in your browser: until you delete it</li>
 	<li>Longer only where the law requires it</li>
@@ -131,7 +132,7 @@
 
 <h2>9. Security</h2>
 <p>
-	Connections to ViewTube are encrypted (HTTPS), stored sign in tokens are accessible only to the server, and access to the server is
+	Connections to ViewTube are encrypted (HTTPS), sign in tokens stay in a cookie your browser sends only to ViewTube, and access to the server is
 	restricted.
 </p>
 

@@ -5,6 +5,8 @@ import { authedClient, forgetAuthed } from '#lib/server/yt.js';
 
 /** @type {Map<string, {code: string, url: string, expires: number, status: 'pending'|'error', error?: string}>} */
 const pending = new Map();
+/** @type {Map<string, any>} */
+const finished = new Map();
 /** @type {Map<string, {name: string, photo: string, handle: string, at: number}>} */
 const accounts = new Map();
 
@@ -33,6 +35,14 @@ async function accountInfo(sid) {
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ cookies, url }) {
 	const sid = sessionId(cookies, url);
+	const done = sid ? finished.get(sid) : null;
+	if (sid && done) {
+		finished.delete(sid);
+		pending.delete(sid);
+		forgetAuthed(sid);
+		accounts.delete(sid);
+		setSession(sid, { tokens: done });
+	}
 	const s = getSession(sid);
 	if (sid && s && (s.tokens || s.cookie)) {
 		const { name, photo, handle } = await accountInfo(sid);
@@ -55,7 +65,11 @@ export async function POST({ cookies, url, request }) {
 		}
 		forgetAuthed(sid);
 		accounts.delete(sid);
-		setSession(sid, { cookie });
+		try {
+			setSession(sid, { cookie });
+		} catch (e) {
+			error(400, /** @type {Error} */ (e).message);
+		}
 		return json({ ok: true });
 	}
 
@@ -73,10 +87,8 @@ export async function POST({ cookies, url, request }) {
 				resolve(p);
 			});
 			yt.session.on('auth', ({ credentials }) => {
-				pending.delete(sid);
-				forgetAuthed(sid);
-				accounts.delete(sid);
-				setSession(sid, { tokens: credentials });
+				finished.set(sid, credentials);
+				setTimeout(() => finished.delete(sid), 10 * 60 * 1000).unref?.();
 			});
 			yt.session.on('auth-error', (e) => {
 				pending.set(sid, { code: '', url: '', expires: Date.now() + 60000, status: 'error', error: e.message });
@@ -102,6 +114,7 @@ export async function DELETE({ cookies, url }) {
 		forgetAuthed(sid);
 		accounts.delete(sid);
 		pending.delete(sid);
+		finished.delete(sid);
 		clearSession(sid);
 	}
 	return json({ ok: true });

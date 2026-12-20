@@ -91,3 +91,10 @@
 .vt-switch.vt-switch-sm {
 	zoom: 0.75;
 }
+
+:is(.np-button, .np-icon-button, .np-segmented-button) > span.np-touch {
+	inset: 0;
+	width: auto;
+	height: auto;
+	translate: none;
+}

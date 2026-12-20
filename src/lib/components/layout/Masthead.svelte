@@ -26,7 +26,9 @@
 		</div>
 
 		<div class="flex items-center gap-4">
-			<IconButton icon="search" label={m.search()} class="sm:hidden" onclick={() => (mobileSearch = true)} />
+			<div class="sm:hidden">
+				<IconButton icon="search" label={m.search()} onclick={() => (mobileSearch = true)} />
+			</div>
 			{#if auth.loaded && !auth.state.signedIn}
 				<Button variant="outline" icon="account" onclick={() => (ui.signInOpen = true)}>{m.sign_in()}</Button>
 			{:else}

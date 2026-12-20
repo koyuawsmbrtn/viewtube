@@ -23,6 +23,19 @@
 	let hoverX = $state(0);
 	let dragging = $state(false);
 	let barWidth = $state(0);
+	/** @type {number | null} */
+	let scrub = $state(null);
+	let lastSeek = 0;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let seekTimer;
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let releaseTimer;
+
+	const shown = $derived(scrub ?? time);
+
+	$effect(() => {
+		if (!dragging && scrub != null && Math.abs(time - scrub) < 0.5) scrub = null;
+	});
 
 	const sections = $derived(
 		(chapters.length ? chapters : [{ title: '', start: 0, thumbnail: '' }]).map((c, i, all) => ({
@@ -45,24 +58,46 @@
 		return Math.min(Math.max(f, 0), 1) * duration;
 	}
 
+	function flush() {
+		clearTimeout(seekTimer);
+		seekTimer = undefined;
+		lastSeek = performance.now();
+		if (scrub != null) onseek(scrub);
+	}
+
+	function throttledSeek() {
+		const wait = 120 - (performance.now() - lastSeek);
+		if (wait <= 0) flush();
+		else seekTimer ??= setTimeout(flush, wait);
+	}
+
 	/** @param {PointerEvent} e */
 	function down(e) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		clearTimeout(releaseTimer);
 		dragging = true;
 		onscrubbing(true);
 		bar?.setPointerCapture(e.pointerId);
-		onseek(timeAt(e));
+		scrub = hover = timeAt(e);
+		throttledSeek();
 	}
 	/** @param {PointerEvent} e */
 	function move(e) {
 		hover = timeAt(e);
-		if (dragging) onseek(hover);
+		if (!dragging) return;
+		scrub = hover;
+		throttledSeek();
 	}
 	/** @param {PointerEvent} e */
 	function up(e) {
 		if (!dragging) return;
 		dragging = false;
 		onscrubbing(false);
-		onseek(timeAt(e));
+		scrub = timeAt(e);
+		flush();
+		releaseTimer = setTimeout(() => (scrub = null), 1500);
+		if (e.pointerType !== 'mouse') hover = null;
 	}
 
 	/** @param {number} t */
@@ -101,13 +136,14 @@
 	aria-label="Seek"
 	aria-valuemin={0}
 	aria-valuemax={Math.round(duration)}
-	aria-valuenow={Math.round(time)}
+	aria-valuenow={Math.round(shown)}
 	onpointerdown={down}
 	onpointermove={move}
 	onpointerup={up}
+	onpointercancel={up}
 	onpointerleave={() => !dragging && (hover = null)}
 >
-	<div class="relative flex h-[3px] w-full gap-0.5 transition-all group-hover/bar:h-[5px]">
+	<div class={['relative flex w-full gap-0.5 transition-[height] group-hover/bar:h-[5px]', dragging ? 'h-[5px]' : 'h-[3px]']}>
 		{#each sections as s, i (i)}
 			{@const hovered = hoverChapter === s && chapters.length > 1}
 			<div
@@ -118,7 +154,7 @@
 				{#if hover != null}
 					<div class="absolute inset-y-0 start-0 bg-white/50" style:width="{fill(hover, s.start, s.end)}%"></div>
 				{/if}
-				<div class="bg-accent absolute inset-y-0 start-0" style:width="{fill(time, s.start, s.end)}%"></div>
+				<div class="bg-accent absolute inset-y-0 start-0" style:width="{fill(shown, s.start, s.end)}%"></div>
 			</div>
 		{/each}
 		{#each segments as seg (seg.uuid)}
@@ -138,7 +174,7 @@
 	<div
 		class="bg-accent pointer-events-none absolute size-3.5 -translate-x-1/2 scale-0 rounded-full transition-transform group-hover/bar:scale-100 rtl:translate-x-1/2"
 		class:scale-100={dragging}
-		style:inset-inline-start="{pct(time)}%"
+		style:inset-inline-start="{pct(shown)}%"
 	></div>
 
 	{#if hover != null}

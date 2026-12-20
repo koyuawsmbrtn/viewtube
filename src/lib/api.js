@@ -1,7 +1,7 @@
 /**
  * @typedef {{ type: 'video', id: string, title: string, author: string, authorId: string,
  *   thumbnail: string, duration: string, views: string, published: string, live: boolean,
- *   upcoming?: boolean, startsAt?: number, badge?: string }} Video
+ *   upcoming?: boolean, startsAt?: number, badge?: string, membersOnly?: boolean }} Video
  * @typedef {{ type: 'channel', id: string, title: string, thumbnail: string, handle: string,
  *   subscribers: string, videoCount: string, description: string }} Channel
  * @typedef {{ type: 'playlist', id: string, title: string, author: string, authorId: string,

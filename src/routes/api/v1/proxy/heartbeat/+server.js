@@ -11,7 +11,6 @@ export async function POST({ request, getClientAddress }) {
 	try {
 		ip = getClientAddress();
 	} catch {}
-	const res = recordHeartbeat(payload, ip);
-	if (!res.ok) return json({ error: res.message }, { status: res.status });
-	return json({ ok: true, workerId: res.workerId, cancelJobIds: res.cancelJobIds }, { headers: { 'cache-control': 'no-store' } });
+	const { workerId, cancelJobIds } = recordHeartbeat(payload, ip);
+	return json({ ok: true, workerId, cancelJobIds }, { headers: { 'cache-control': 'no-store' } });
 }

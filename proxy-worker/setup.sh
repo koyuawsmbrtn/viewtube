@@ -40,7 +40,6 @@ else
 		exit 1
 	fi
 	mkdir -p "$INSTALL_DIR"
-	# Preserve existing .env if re-running in place.
 	cp -R "$src_dir"/. "$INSTALL_DIR"/
 	WORK_DIR="$INSTALL_DIR"
 fi
@@ -50,11 +49,10 @@ cd "$WORK_DIR"
 umask 077
 cat > .env <<EOF
 WORKER_URL=$WORKER_URL
-PROXY_TOKEN=$PROXY_TOKEN
 EOF
 chmod 600 .env
 
-export WORKER_URL PROXY_TOKEN
+export WORKER_URL
 
 echo "[setup] building and starting viewtube-proxy-worker (from scratch for $(uname -m))..."
 # shellcheck disable=SC2086
@@ -64,8 +62,8 @@ echo ""
 echo "================================================================"
 echo "ViewTube proxy worker is starting!"
 echo "  Directory:  $(pwd)"
-echo "  Relay URL:  $WORKER_URL"
+echo "  ViewTube:   $WORKER_URL"
 echo ""
-echo "Check relay health:"
-echo "  curl $WORKER_URL/proxy-health
+echo "Check that ViewTube sees the worker:"
+echo "  curl $WORKER_URL/proxy-health"
 echo "================================================================"

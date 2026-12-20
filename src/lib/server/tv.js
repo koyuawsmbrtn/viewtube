@@ -52,9 +52,10 @@ function fromTile(tile) {
 	const badges = JSON.stringify(lines);
 	const live = status?.style === 'LIVE' || /BADGE_STYLE_TYPE_LIVE_NOW|"LIVE"/.test(badges);
 	if (status?.style === 'SHORTS') return null;
+	const membersOnly = /MEMBERS_ONLY/.test(badges);
 	const second = lineTexts[1] ?? [];
 	if (status?.style === 'UPCOMING') {
-		return { type: 'video', id: tile.contentId, title, author, authorId, thumbnail, duration: '', views: '', published: second.join(' '), live: false, upcoming: true, badge: duration };
+		return { type: 'video', id: tile.contentId, title, author, authorId, thumbnail, duration: '', views: '', published: second.join(' '), live: false, upcoming: true, badge: duration, membersOnly };
 	}
 	return {
 		type: 'video',
@@ -66,7 +67,8 @@ function fromTile(tile) {
 		duration: live ? '' : duration,
 		views: second.find((/** @type {string} */ s) => /\d/.test(s) && !/ago|vor|il y a|hace|前/i.test(s)) ?? second[0] ?? '',
 		published: second.find((/** @type {string} */ s) => s !== second[0]) ?? '',
-		live
+		live,
+		membersOnly
 	};
 }
 

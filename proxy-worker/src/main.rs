@@ -1,29 +1,27 @@
 use std::collections::HashMap;
 use std::env;
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use bytes::{BufMut, Bytes, BytesMut};
-use futures_util::{SinkExt, StreamExt};
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, LOCATION};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use bytes::Bytes;
+use futures_util::StreamExt;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue, CONTENT_TYPE, LOCATION};
 use reqwest::redirect::Policy;
-use reqwest::{Body, Client, Method, StatusCode};
+use reqwest::{Body, Client, Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
-use tokio::sync::{mpsc, watch, Mutex, Semaphore};
-use tokio::task::JoinHandle;
-use tokio::time::{interval, timeout, Instant};
-use tokio_tungstenite::connect_async;
-use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::tungstenite::Message;
+use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
+use tokio::task::AbortHandle;
+use tokio::time::{sleep, timeout};
 use url::Url;
 
 const DEFAULT_WORKER_URL: &str = "https://viewtu.be";
-const MAX_CHUNK_BYTES: usize = 256 * 1024;
 const MAX_REDIRECTS: usize = 5;
-const OUTBOUND_QUEUE: usize = 256;
-const BODY_QUEUE: usize = 32;
-const SEND_TIMEOUT: Duration = Duration::from_secs(10);
+const POLL_TIMEOUT: Duration = Duration::from_secs(40);
+const CONTROL_TIMEOUT: Duration = Duration::from_secs(10);
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const ALLOWED_SUFFIXES: &[&str] = &[
     "youtube.com",
@@ -62,16 +60,15 @@ const DROP_RESPONSE_HEADERS: &[&str] = &[
     "upgrade",
 ];
 
-#[derive(Clone)]
 struct Config {
-    ws_url: Url,
-    token: String,
+    base_url: Url,
+    worker_id: String,
+    hostname: String,
     max_concurrent: usize,
-    connect_timeout: Duration,
+    pollers: usize,
     request_timeout: Duration,
     idle_timeout: Duration,
-    ping_interval: Duration,
-    pong_timeout: Duration,
+    heartbeat_interval: Duration,
     reconnect_min: Duration,
     reconnect_max: Duration,
     allow_http_for_tests: bool,
@@ -84,33 +81,41 @@ impl Config {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| DEFAULT_WORKER_URL.to_string());
-        let token = env::var("PROXY_TOKEN")
-            .map_err(|_| "PROXY_TOKEN environment variable is required".to_string())?;
-        if token.trim().is_empty() {
-            return Err("PROXY_TOKEN cannot be empty".to_string());
-        }
-
-        let mut ws_url = normalize_ws_url(&raw_url)?;
-        if let Ok(id) = env::var("WORKER_ID") {
-            let trimmed = id.trim();
-            if !trimmed.is_empty() {
-                ws_url.query_pairs_mut().append_pair("id", trimmed);
-            }
-        }
+        let base_url = normalize_base_url(&raw_url)?;
+        let hostname = env::var("HOSTNAME").unwrap_or_default().trim().to_string();
+        let worker_id = env::var("WORKER_ID")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| {
+                if hostname.is_empty() {
+                    format!("worker-{:x}", nanos())
+                } else {
+                    hostname.clone()
+                }
+            });
+        let max_concurrent = env_u64("MAX_CONCURRENT", 64).max(1) as usize;
 
         Ok(Self {
-            ws_url,
-            token,
-            max_concurrent: env_usize("MAX_CONCURRENT", 64).max(1),
-            connect_timeout: Duration::from_millis(env_u64("CONNECT_TIMEOUT_MS", 5_000).max(500)),
+            base_url,
+            worker_id,
+            hostname,
+            max_concurrent,
+            pollers: (env_u64("POLLERS", 4).max(1) as usize).min(max_concurrent),
             request_timeout: Duration::from_millis(env_u64("REQUEST_TIMEOUT_MS", 10_000).max(500)),
             idle_timeout: Duration::from_millis(env_u64("IDLE_TIMEOUT_MS", 30_000).max(1_000)),
-            ping_interval: Duration::from_millis(env_u64("PING_INTERVAL_MS", 25_000).max(5_000)),
-            pong_timeout: Duration::from_millis(env_u64("PONG_TIMEOUT_MS", 55_000).max(10_000)),
+            heartbeat_interval: Duration::from_millis(env_u64("HEARTBEAT_INTERVAL_MS", 15_000).clamp(1_000, 40_000)),
             reconnect_min: Duration::from_millis(env_u64("RECONNECT_MIN_MS", 1_000).max(200)),
             reconnect_max: Duration::from_millis(env_u64("RECONNECT_MAX_MS", 30_000).max(1_000)),
             allow_http_for_tests: false,
         })
+    }
+
+    fn endpoint(&self, path: &str) -> Url {
+        let mut url = self.base_url.clone();
+        let base = url.path().trim_end_matches('/').to_string();
+        url.set_path(&format!("{base}{path}"));
+        url
     }
 }
 
@@ -121,31 +126,30 @@ fn env_u64(key: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-fn env_usize(key: &str, default: usize) -> usize {
-    env::var(key)
-        .ok()
-        .and_then(|v| v.trim().parse().ok())
-        .unwrap_or(default)
+fn nanos() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
 }
 
-fn normalize_ws_url(raw: &str) -> Result<Url, String> {
+fn normalize_base_url(raw: &str) -> Result<Url, String> {
     let mut url =
         Url::parse(raw.trim()).map_err(|e| format!("Invalid WORKER_URL '{raw}': {e}"))?;
     match url.scheme() {
-        "https" => {
-            url.set_scheme("wss")
-                .map_err(|_| "Failed to switch scheme to wss".to_string())?;
+        "https" | "http" => {}
+        "wss" => {
+            url.set_scheme("https")
+                .map_err(|_| "Failed to switch scheme to https".to_string())?;
         }
-        "http" => {
-            url.set_scheme("ws")
-                .map_err(|_| "Failed to switch scheme to ws".to_string())?;
+        "ws" => {
+            url.set_scheme("http")
+                .map_err(|_| "Failed to switch scheme to http".to_string())?;
         }
-        "ws" | "wss" => {}
         other => return Err(format!("Unsupported WORKER_URL scheme: {other}")),
     }
-    if url.path().is_empty() || url.path() == "/" {
-        url.set_path("/connect");
-    }
+    url.set_query(None);
+    url.set_fragment(None);
     Ok(url)
 }
 
@@ -185,81 +189,238 @@ fn is_allowed_url(raw: &str, allow_http: bool) -> Result<Url, String> {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type")]
-enum RelayFrame {
-    #[serde(rename = "req")]
-    Req {
-        id: String,
-        method: String,
-        url: String,
-        #[serde(default)]
-        headers: Vec<(String, String)>,
-        #[serde(default, rename = "hasBody")]
-        has_body: bool,
-    },
-    #[serde(rename = "req_end")]
-    ReqEnd { id: String },
-    #[serde(rename = "cancel")]
-    Cancel { id: String },
+struct Job {
+    id: String,
+    method: String,
+    url: String,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    #[serde(default, rename = "hasBody")]
+    has_body: bool,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(tag = "type")]
-enum WorkerFrame<'a> {
-    #[serde(rename = "res")]
-    Res {
-        id: &'a str,
-        status: u16,
-        #[serde(rename = "statusText")]
-        status_text: &'a str,
-        headers: Vec<(String, String)>,
-    },
-    #[serde(rename = "end")]
-    End { id: &'a str },
-    #[serde(rename = "error")]
-    Error {
-        id: &'a str,
-        status: u16,
-        message: &'a str,
-    },
+#[derive(Serialize)]
+struct Status<'a> {
+    id: &'a str,
+    hostname: &'a str,
+    arch: &'a str,
+    version: &'a str,
+    concurrency: usize,
+    #[serde(rename = "inFlight")]
+    in_flight: usize,
 }
 
-fn encode_data_frame(id: &str, payload: &[u8]) -> Option<Vec<u8>> {
-    let id_bytes = id.as_bytes();
-    let id_len = u8::try_from(id_bytes.len()).ok()?;
-    let mut buf = BytesMut::with_capacity(1 + id_bytes.len() + payload.len());
-    buf.put_u8(id_len);
-    buf.put_slice(id_bytes);
-    buf.put_slice(payload);
-    Some(buf.to_vec())
+#[derive(Debug, Default, Deserialize)]
+struct HeartbeatReply {
+    #[serde(default, rename = "cancelJobIds")]
+    cancel_job_ids: Vec<String>,
 }
 
-fn decode_data_frame(raw: &[u8]) -> Option<(String, Bytes)> {
-    let &id_len = raw.first()?;
-    let len = id_len as usize;
-    if raw.len() < 1 + len {
-        return None;
+#[derive(Serialize)]
+struct JobError<'a> {
+    status: u16,
+    message: &'a str,
+}
+
+struct Worker {
+    cfg: Config,
+    relay: Client,
+    upstream: Client,
+    sem: Arc<Semaphore>,
+    active: Mutex<HashMap<String, AbortHandle>>,
+}
+
+impl Worker {
+    fn status(&self) -> Status<'_> {
+        Status {
+            id: &self.cfg.worker_id,
+            hostname: &self.cfg.hostname,
+            arch: env::consts::ARCH,
+            version: VERSION,
+            concurrency: self.cfg.max_concurrent,
+            in_flight: self.active.lock().unwrap().len(),
+        }
     }
-    let id = std::str::from_utf8(&raw[1..1 + len]).ok()?.to_string();
-    let payload = Bytes::copy_from_slice(&raw[1 + len..]);
-    Some((id, payload))
-}
 
-struct ActiveTask {
-    handle: JoinHandle<()>,
-    body_tx: Option<mpsc::Sender<Result<Bytes, io::Error>>>,
-}
+    async fn poll(&self) -> Result<Option<Job>, String> {
+        let res = self
+            .relay
+            .post(self.cfg.endpoint("/api/v1/proxy/poll"))
+            .timeout(POLL_TIMEOUT)
+            .json(&self.status())
+            .send()
+            .await
+            .map_err(|e| format!("poll failed: {e}"))?;
+        match res.status() {
+            StatusCode::NO_CONTENT => Ok(None),
+            StatusCode::OK => res
+                .json::<Job>()
+                .await
+                .map(Some)
+                .map_err(|e| format!("invalid job: {e}")),
+            other => Err(format!("poll answered HTTP {other}")),
+        }
+    }
 
-type ActiveMap = Arc<Mutex<HashMap<String, ActiveTask>>>;
+    async fn heartbeat(&self) -> Result<(), String> {
+        let reply = self
+            .relay
+            .post(self.cfg.endpoint("/api/v1/proxy/heartbeat"))
+            .timeout(CONTROL_TIMEOUT)
+            .json(&self.status())
+            .send()
+            .await
+            .map_err(|e| format!("heartbeat failed: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("heartbeat rejected: {e}"))?
+            .json::<HeartbeatReply>()
+            .await
+            .unwrap_or_default();
+        let mut active = self.active.lock().unwrap();
+        for id in reply.cancel_job_ids {
+            if let Some(handle) = active.remove(&id) {
+                handle.abort();
+            }
+        }
+        Ok(())
+    }
 
-async fn send_msg(tx: &mpsc::Sender<Message>, msg: Message) -> bool {
-    timeout(SEND_TIMEOUT, tx.send(msg)).await.is_ok_and(|r| r.is_ok())
-}
+    async fn fetch_body(&self, id: &str) -> Result<Bytes, (u16, String)> {
+        let res = self
+            .relay
+            .get(self.cfg.endpoint(&format!("/api/v1/proxy/jobs/{id}/body")))
+            .timeout(CONTROL_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| (502, format!("Could not read request body: {e}")))?;
+        if !res.status().is_success() {
+            return Err((502, format!("Request body answered HTTP {}", res.status())));
+        }
+        res.bytes()
+            .await
+            .map_err(|e| (502, format!("Could not read request body: {e}")))
+    }
 
-async fn send_json(tx: &mpsc::Sender<Message>, frame: &WorkerFrame<'_>) -> bool {
-    match serde_json::to_string(frame) {
-        Ok(text) => send_msg(tx, Message::Text(text.into())).await,
-        Err(_) => false,
+    async fn report_error(&self, id: &str, status: u16, message: &str) {
+        let _ = self
+            .relay
+            .post(self.cfg.endpoint(&format!("/api/v1/proxy/jobs/{id}/error")))
+            .timeout(CONTROL_TIMEOUT)
+            .json(&JobError { status, message })
+            .send()
+            .await;
+    }
+
+    async fn run_job(&self, job: Job) {
+        if let Err((status, message)) = self.execute(&job).await {
+            self.report_error(&job.id, status, &message).await;
+        }
+    }
+
+    async fn execute(&self, job: &Job) -> Result<(), (u16, String)> {
+        let mut method =
+            Method::from_bytes(job.method.as_bytes()).map_err(|_| (400, "Invalid HTTP method".into()))?;
+        let mut current_url =
+            is_allowed_url(&job.url, self.cfg.allow_http_for_tests).map_err(|e| (400, e))?;
+        let mut headers = build_request_headers(&job.headers);
+        let mut body = if job.has_body {
+            Some(self.fetch_body(&job.id).await?)
+        } else {
+            None
+        };
+
+        let mut response: Option<Response> = None;
+        for hop in 0..=MAX_REDIRECTS {
+            let mut builder = self
+                .upstream
+                .request(method.clone(), current_url.clone())
+                .headers(headers.clone());
+            if let Some(b) = &body {
+                builder = builder.body(b.clone());
+            }
+
+            let res = timeout(self.cfg.request_timeout, builder.send())
+                .await
+                .map_err(|_| (504, "Upstream request timed out".to_string()))?
+                .map_err(|e| (502, format!("Upstream request failed: {e}")))?;
+
+            let status = res.status();
+            if is_redirect_status(status) && hop < MAX_REDIRECTS {
+                let next = res
+                    .headers()
+                    .get(LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|loc| current_url.join(loc).ok())
+                    .filter(|u| is_allowed_url(u.as_str(), self.cfg.allow_http_for_tests).is_ok());
+                if let Some(next_url) = next {
+                    if next_url.host_str() != current_url.host_str() {
+                        headers.remove("authorization");
+                        headers.remove("cookie");
+                    }
+                    if status == StatusCode::SEE_OTHER
+                        || ((status == StatusCode::MOVED_PERMANENTLY || status == StatusCode::FOUND)
+                            && method == Method::POST)
+                    {
+                        method = Method::GET;
+                        body = None;
+                        headers.remove(CONTENT_TYPE);
+                    }
+                    current_url = next_url;
+                    continue;
+                }
+            }
+
+            response = Some(res);
+            break;
+        }
+
+        let res = response.ok_or_else(|| (502, "Too many redirects".to_string()))?;
+        self.deliver(&job.id, &method, res).await
+    }
+
+    async fn deliver(&self, id: &str, method: &Method, res: Response) -> Result<(), (u16, String)> {
+        let status = res.status();
+        let pairs = collect_response_headers(res.headers());
+        let encoded = serde_json::to_vec(&pairs)
+            .map(|json| URL_SAFE_NO_PAD.encode(json))
+            .map_err(|_| (502, "Could not encode response headers".to_string()))?;
+
+        let empty = *method == Method::HEAD
+            || status == StatusCode::NO_CONTENT
+            || status == StatusCode::NOT_MODIFIED;
+        let body = if empty {
+            Body::from(Bytes::new())
+        } else {
+            let idle = self.cfg.idle_timeout;
+            let stream = futures_util::stream::unfold(Box::pin(res.bytes_stream()), move |mut s| async move {
+                match timeout(idle, s.next()).await {
+                    Ok(Some(Ok(chunk))) => Some((Ok(chunk), s)),
+                    Ok(Some(Err(e))) => Some((Err(io::Error::other(e)), s)),
+                    Ok(None) => None,
+                    Err(_) => Some((Err(io::Error::new(io::ErrorKind::TimedOut, "Upstream stream timed out")), s)),
+                }
+            });
+            Body::wrap_stream(stream)
+        };
+
+        let posted = self
+            .relay
+            .post(self.cfg.endpoint(&format!("/api/v1/proxy/jobs/{id}/response")))
+            .header(CONTENT_TYPE, "application/octet-stream")
+            .header("x-proxy-status", status.as_u16().to_string())
+            .header("x-proxy-status-text", status.canonical_reason().unwrap_or(""))
+            .header("x-proxy-headers", encoded)
+            .body(body)
+            .send()
+            .await;
+        match posted {
+            Ok(r) if !r.status().is_success() && r.status() != StatusCode::NOT_FOUND && r.status() != StatusCode::CONFLICT => {
+                eprintln!("[proxy-worker] relay refused response for {id}: HTTP {}", r.status());
+            }
+            Err(e) => eprintln!("[proxy-worker] could not deliver response for {id}: {e}"),
+            _ => {}
+        }
+        Ok(())
     }
 }
 
@@ -305,357 +466,76 @@ fn is_redirect_status(status: StatusCode) -> bool {
     )
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn handle_request(
-    client: Client,
-    cfg: Arc<Config>,
-    tx: mpsc::Sender<Message>,
-    active: ActiveMap,
-    id: String,
-    method_str: String,
-    raw_url: String,
-    raw_headers: Vec<(String, String)>,
-    body_rx: Option<mpsc::Receiver<Result<Bytes, io::Error>>>,
-    _permit: tokio::sync::OwnedSemaphorePermit,
-) {
-    let result = execute_and_stream(
-        &client,
-        &cfg,
-        &tx,
-        &id,
-        &method_str,
-        &raw_url,
-        &raw_headers,
-        body_rx,
-    )
-    .await;
-
-    if let Err((status, message)) = result {
-        let _ = send_json(
-            &tx,
-            &WorkerFrame::Error {
-                id: &id,
-                status,
-                message: &message,
-            },
-        )
-        .await;
-    }
-
-    active.lock().await.remove(&id);
+fn jitter(base: Duration) -> Duration {
+    let max = (base.as_millis() as u64 / 4).max(1);
+    base + Duration::from_millis((nanos() % max as u128) as u64)
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn execute_and_stream(
-    client: &Client,
-    cfg: &Config,
-    tx: &mpsc::Sender<Message>,
-    id: &str,
-    method_str: &str,
-    raw_url: &str,
-    raw_headers: &[(String, String)],
-    mut body_rx: Option<mpsc::Receiver<Result<Bytes, io::Error>>>,
-) -> Result<(), (u16, String)> {
-    let mut method =
-        Method::from_bytes(method_str.as_bytes()).map_err(|_| (400, "Invalid HTTP method".into()))?;
-    let mut current_url = is_allowed_url(raw_url, cfg.allow_http_for_tests).map_err(|e| (400, e))?;
-    let mut headers = build_request_headers(raw_headers);
-
-    let mut response = None;
-    for hop in 0..=MAX_REDIRECTS {
-        let mut builder = client.request(method.clone(), current_url.clone()).headers(headers.clone());
-        if let Some(rx) = body_rx.take() {
-            let stream = futures_util::stream::unfold(rx, |mut r| async move {
-                r.recv().await.map(|item| (item, r))
-            });
-            builder = builder.body(Body::wrap_stream(stream));
-        }
-
-        let res = timeout(cfg.request_timeout, builder.send())
-            .await
-            .map_err(|_| (504, "Upstream request timed out".into()))?
-            .map_err(|e| (502, format!("Upstream request failed: {e}")))?;
-
-        let status = res.status();
-        if is_redirect_status(status) && hop < MAX_REDIRECTS {
-            if let Some(loc) = res.headers().get(LOCATION).and_then(|v| v.to_str().ok()) {
-                if let Ok(next_url) = current_url.join(loc) {
-                    if is_allowed_url(next_url.as_str(), cfg.allow_http_for_tests).is_ok() {
-                        let same_host = next_url.host_str() == current_url.host_str();
-                        if !same_host {
-                            headers.remove("authorization");
-                            headers.remove("cookie");
-                        }
-                        if status == StatusCode::SEE_OTHER
-                            || ((status == StatusCode::MOVED_PERMANENTLY
-                                || status == StatusCode::FOUND)
-                                && method == Method::POST)
-                        {
-                            method = Method::GET;
-                            body_rx = None;
-                        } else if body_rx.is_none() && (method == Method::POST || method == Method::PUT) {
-                            // Streaming body was already consumed; let caller handle the redirect.
-                            response = Some(res);
-                            break;
-                        }
-                        current_url = next_url;
-                        continue;
-                    }
-                }
-            }
-        }
-
-        response = Some(res);
-        break;
-    }
-
-    let res = response.ok_or_else(|| (502, "Too many redirects".into()))?;
-    let status = res.status();
-    let status_text = status.canonical_reason().unwrap_or("");
-    let res_headers = collect_response_headers(res.headers());
-
-    if !send_json(
-        tx,
-        &WorkerFrame::Res {
-            id,
-            status: status.as_u16(),
-            status_text,
-            headers: res_headers,
-        },
-    )
-    .await
-    {
-        return Ok(());
-    }
-
-    if method == Method::HEAD || status == StatusCode::NO_CONTENT || status == StatusCode::NOT_MODIFIED {
-        let _ = send_json(tx, &WorkerFrame::End { id }).await;
-        return Ok(());
-    }
-
-    let mut stream = res.bytes_stream();
+async fn poll_loop(worker: Arc<Worker>, mut shutdown: watch::Receiver<bool>) {
+    let mut backoff = worker.cfg.reconnect_min;
     loop {
-        let next = timeout(cfg.idle_timeout, stream.next()).await;
-        match next {
-            Ok(Some(Ok(chunk))) => {
-                if chunk.is_empty() {
-                    continue;
-                }
-                for slice in chunk.chunks(MAX_CHUNK_BYTES) {
-                    let Some(frame) = encode_data_frame(id, slice) else {
-                        return Ok(());
-                    };
-                    if !send_msg(tx, Message::Binary(frame.into())).await {
-                        return Ok(());
-                    }
-                }
-            }
-            Ok(Some(Err(e))) => {
-                return Err((502, format!("Upstream stream error: {e}")));
+        let permit: OwnedSemaphorePermit = tokio::select! {
+            p = worker.sem.clone().acquire_owned() => match p {
+                Ok(p) => p,
+                Err(_) => return,
+            },
+            _ = shutdown.changed() => return,
+        };
+        let polled = tokio::select! {
+            r = worker.poll() => r,
+            _ = shutdown.changed() => return,
+        };
+        match polled {
+            Ok(Some(job)) => {
+                backoff = worker.cfg.reconnect_min;
+                let id = job.id.clone();
+                let w = worker.clone();
+                let mut active = worker.active.lock().unwrap();
+                let handle = tokio::spawn(async move {
+                    let job_id = job.id.clone();
+                    w.run_job(job).await;
+                    w.active.lock().unwrap().remove(&job_id);
+                    drop(permit);
+                });
+                active.insert(id, handle.abort_handle());
+                drop(active);
             }
             Ok(None) => {
-                let _ = send_json(tx, &WorkerFrame::End { id }).await;
-                return Ok(());
+                backoff = worker.cfg.reconnect_min;
             }
-            Err(_) => {
-                return Err((504, "Upstream stream timed out".into()));
+            Err(err) => {
+                drop(permit);
+                let wait = jitter(backoff);
+                eprintln!("[proxy-worker] {err}; retrying in {}ms", wait.as_millis());
+                tokio::select! {
+                    _ = sleep(wait) => {}
+                    _ = shutdown.changed() => return,
+                }
+                backoff = (backoff * 2).min(worker.cfg.reconnect_max);
             }
         }
     }
 }
 
-async fn run_session(
-    cfg: Arc<Config>,
-    client: Client,
-    sem: Arc<Semaphore>,
-    mut shutdown: watch::Receiver<bool>,
-) -> Result<(), String> {
-    let mut req = cfg
-        .ws_url
-        .as_str()
-        .into_client_request()
-        .map_err(|e| format!("Invalid WebSocket request: {e}"))?;
-    req.headers_mut().insert(
-        "x-proxy-token",
-        HeaderValue::from_str(&cfg.token).map_err(|_| "Invalid PROXY_TOKEN characters".to_string())?,
-    );
-
-    let (ws_stream, _) = timeout(cfg.connect_timeout, connect_async(req))
-        .await
-        .map_err(|_| "WebSocket connect timed out".to_string())?
-        .map_err(|e| format!("WebSocket connect failed: {e}"))?;
-
-    eprintln!("[proxy-worker] connected to {}", cfg.ws_url.origin().ascii_serialization());
-
-    let (mut ws_sink, mut ws_source) = ws_stream.split();
-    let (out_tx, mut out_rx) = mpsc::channel::<Message>(OUTBOUND_QUEUE);
-    let active: ActiveMap = Arc::new(Mutex::new(HashMap::new()));
-
-    let writer_handle = tokio::spawn(async move {
-        while let Some(msg) = out_rx.recv().await {
-            if timeout(SEND_TIMEOUT, ws_sink.send(msg))
-                .await
-                .is_err_and(|_| true)
-            {
-                break;
-            }
-            // Flush already runs inside SinkExt::send.
-        }
-        let _ = timeout(Duration::from_secs(2), ws_sink.close()).await;
-    });
-
-    let mut ping_tick = interval(cfg.ping_interval);
-    ping_tick.tick().await;
-    let mut last_activity = Instant::now();
-    let mut exit_reason: Result<(), String> = Ok(());
-
+async fn heartbeat_loop(worker: Arc<Worker>, mut shutdown: watch::Receiver<bool>) {
+    let mut online = false;
     loop {
+        match worker.heartbeat().await {
+            Ok(()) if !online => {
+                online = true;
+                eprintln!("[proxy-worker] connected to {} as {}", worker.cfg.base_url.origin().ascii_serialization(), worker.cfg.worker_id);
+            }
+            Err(err) if online => {
+                online = false;
+                eprintln!("[proxy-worker] {err}");
+            }
+            _ => {}
+        }
         tokio::select! {
-            _ = shutdown.changed() => {
-                if *shutdown.borrow() {
-                    break;
-                }
-            }
-            _ = ping_tick.tick() => {
-                if last_activity.elapsed() > cfg.pong_timeout {
-                    exit_reason = Err("Keepalive pong timed out".to_string());
-                    break;
-                }
-                if out_tx.try_send(Message::Text("ping".into())).is_err() {
-                    exit_reason = Err("Outbound queue saturated during ping".to_string());
-                    break;
-                }
-            }
-            incoming = ws_source.next() => {
-                let Some(frame_res) = incoming else {
-                    exit_reason = Err("WebSocket closed by relay".to_string());
-                    break;
-                };
-                let frame = match frame_res {
-                    Ok(f) => f,
-                    Err(e) => {
-                        exit_reason = Err(format!("WebSocket read error: {e}"));
-                        break;
-                    }
-                };
-                last_activity = Instant::now();
-
-                match frame {
-                    Message::Text(text) => {
-                        if text == "pong" {
-                            continue;
-                        }
-                        if text == "ping" {
-                            let _ = out_tx.try_send(Message::Text("pong".into()));
-                            continue;
-                        }
-                        let Ok(parsed) = serde_json::from_str::<RelayFrame>(&text) else {
-                            continue;
-                        };
-                        match parsed {
-                            RelayFrame::Req { id, method, url, headers, has_body } => {
-                                let permit = match sem.clone().try_acquire_owned() {
-                                    Ok(p) => p,
-                                    Err(_) => {
-                                        let _ = send_json(&out_tx, &WorkerFrame::Error {
-                                            id: &id,
-                                            status: 429,
-                                            message: "Worker at concurrency limit",
-                                        }).await;
-                                        continue;
-                                    }
-                                };
-
-                                let (body_tx, body_rx) = if has_body {
-                                    let (btx, brx) = mpsc::channel(BODY_QUEUE);
-                                    (Some(btx), Some(brx))
-                                } else {
-                                    (None, None)
-                                };
-
-                                let mut map = active.lock().await;
-                                let handle = tokio::spawn(handle_request(
-                                    client.clone(),
-                                    cfg.clone(),
-                                    out_tx.clone(),
-                                    active.clone(),
-                                    id.clone(),
-                                    method,
-                                    url,
-                                    headers,
-                                    body_rx,
-                                    permit,
-                                ));
-
-                                if let Some(old) = map.insert(id, ActiveTask { handle, body_tx }) {
-                                    old.handle.abort();
-                                }
-                                drop(map);
-                            }
-                            RelayFrame::ReqEnd { id } => {
-                                if let Some(task) = active.lock().await.get_mut(&id) {
-                                    task.body_tx.take();
-                                }
-                            }
-                            RelayFrame::Cancel { id } => {
-                                if let Some(task) = active.lock().await.remove(&id) {
-                                    task.handle.abort();
-                                }
-                            }
-                        }
-                    }
-                    Message::Binary(data) => {
-                        if let Some((id, payload)) = decode_data_frame(&data) {
-                            let maybe_tx = active.lock().await.get(&id).and_then(|t| t.body_tx.clone());
-                            if let Some(body_tx) = maybe_tx {
-                                if body_tx.try_send(Ok(payload)).is_err() {
-                                    // Body queue full or receiver closed: cancel the request cleanly.
-                                    if let Some(task) = active.lock().await.remove(&id) {
-                                        task.handle.abort();
-                                    }
-                                    let _ = out_tx.try_send(Message::Text(
-                                        serde_json::to_string(&WorkerFrame::Error {
-                                            id: &id,
-                                            status: 413,
-                                            message: "Request body exceeded buffer capacity",
-                                        })
-                                        .unwrap_or_default()
-                                        .into(),
-                                    ));
-                                }
-                            }
-                        }
-                    }
-                    Message::Ping(payload) => {
-                        let _ = out_tx.try_send(Message::Pong(payload));
-                    }
-                    Message::Close(_) => {
-                        exit_reason = Err("WebSocket close frame received".to_string());
-                        break;
-                    }
-                    _ => {}
-                }
-            }
+            _ = sleep(worker.cfg.heartbeat_interval) => {}
+            _ = shutdown.changed() => return,
         }
     }
-
-    for (_, task) in active.lock().await.drain() {
-        task.handle.abort();
-    }
-    drop(out_tx);
-    let _ = timeout(Duration::from_secs(3), writer_handle).await;
-    exit_reason
-}
-
-fn jitter_ms(max_jitter: u64) -> u64 {
-    if max_jitter == 0 {
-        return 0;
-    }
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.subsec_nanos() as u64)
-        .unwrap_or(0);
-    nanos % max_jitter
 }
 
 async fn wait_shutdown() {
@@ -684,59 +564,59 @@ async fn wait_shutdown() {
 #[tokio::main]
 async fn main() {
     let cfg = match Config::from_env() {
-        Ok(c) => Arc::new(c),
+        Ok(c) => c,
         Err(err) => {
             eprintln!("[proxy-worker] config error: {err}");
             std::process::exit(1);
         }
     };
 
-    let client = match Client::builder()
-        .redirect(Policy::none())
-        .connect_timeout(cfg.connect_timeout)
-        .pool_idle_timeout(Duration::from_secs(60))
-        .tcp_keepalive(Duration::from_secs(30))
-        .build()
-    {
-        Ok(c) => c,
-        Err(err) => {
+    let connect_timeout = Duration::from_millis(env_u64("CONNECT_TIMEOUT_MS", 5_000).max(500));
+    let build = |redirects: Policy| {
+        Client::builder()
+            .redirect(redirects)
+            .connect_timeout(connect_timeout)
+            .pool_idle_timeout(Duration::from_secs(60))
+            .tcp_keepalive(Duration::from_secs(30))
+            .build()
+    };
+    let (relay, upstream) = match (build(Policy::limited(5)), build(Policy::none())) {
+        (Ok(r), Ok(u)) => (r, u),
+        (Err(err), _) | (_, Err(err)) => {
             eprintln!("[proxy-worker] failed to build HTTP client: {err}");
             std::process::exit(1);
         }
     };
 
-    let sem = Arc::new(Semaphore::new(cfg.max_concurrent));
-    let (shutdown_tx, shutdown_rx) = watch::channel(false);
-
-    tokio::spawn(async move {
-        wait_shutdown().await;
-        eprintln!("[proxy-worker] shutting down");
-        let _ = shutdown_tx.send(true);
+    let worker = Arc::new(Worker {
+        sem: Arc::new(Semaphore::new(cfg.max_concurrent)),
+        active: Mutex::new(HashMap::new()),
+        relay,
+        upstream,
+        cfg,
     });
 
-    let mut backoff = cfg.reconnect_min;
-    loop {
-        if *shutdown_rx.borrow() {
-            break;
-        }
-        let started = Instant::now();
-        if let Err(err) = run_session(cfg.clone(), client.clone(), sem.clone(), shutdown_rx.clone()).await {
-            if *shutdown_rx.borrow() {
-                break;
-            }
-            if started.elapsed() > Duration::from_secs(30) {
-                backoff = cfg.reconnect_min;
-            }
-            let jitter = jitter_ms((backoff.as_millis() as u64 / 4).max(1));
-            let wait = backoff + Duration::from_millis(jitter);
-            eprintln!("[proxy-worker] disconnected ({err}); reconnecting in {}ms", wait.as_millis());
-            let mut rx = shutdown_rx.clone();
-            tokio::select! {
-                _ = tokio::time::sleep(wait) => {}
-                _ = rx.changed() => break,
-            }
-            backoff = (backoff * 2).min(cfg.reconnect_max);
-        }
+    eprintln!(
+        "[proxy-worker] polling {} with {} pollers, up to {} requests at once",
+        worker.cfg.base_url.origin().ascii_serialization(),
+        worker.cfg.pollers,
+        worker.cfg.max_concurrent
+    );
+
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let mut tasks = vec![tokio::spawn(heartbeat_loop(worker.clone(), shutdown_rx.clone()))];
+    for _ in 0..worker.cfg.pollers {
+        tasks.push(tokio::spawn(poll_loop(worker.clone(), shutdown_rx.clone())));
+    }
+
+    wait_shutdown().await;
+    eprintln!("[proxy-worker] shutting down");
+    let _ = shutdown_tx.send(true);
+    for (_, handle) in worker.active.lock().unwrap().drain() {
+        handle.abort();
+    }
+    for task in tasks {
+        let _ = timeout(Duration::from_secs(3), task).await;
     }
 }
 
@@ -747,22 +627,33 @@ mod tests {
     #[test]
     fn normalizes_worker_urls() {
         assert_eq!(
-            normalize_ws_url(DEFAULT_WORKER_URL).unwrap().as_str(),
-            "wss://viewtu.be/connect"
+            normalize_base_url(DEFAULT_WORKER_URL).unwrap().as_str(),
+            "https://viewtu.be/"
         );
         assert_eq!(
-            normalize_ws_url("https://relay.example.workers.dev").unwrap().as_str(),
-            "wss://relay.example.workers.dev/connect"
+            normalize_base_url("wss://viewtu.be/connect").unwrap().as_str(),
+            "https://viewtu.be/connect"
         );
         assert_eq!(
-            normalize_ws_url("http://127.0.0.1:8787").unwrap().as_str(),
-            "ws://127.0.0.1:8787/connect"
+            normalize_base_url("http://127.0.0.1:3000").unwrap().as_str(),
+            "http://127.0.0.1:3000/"
         );
+        assert!(normalize_base_url("ftp://example.com").is_err());
+    }
+
+    #[test]
+    fn builds_endpoints() {
+        let mut cfg = Config::from_env().unwrap();
+        cfg.base_url = normalize_base_url("https://viewtu.be").unwrap();
         assert_eq!(
-            normalize_ws_url("wss://relay.example.workers.dev/custom").unwrap().as_str(),
-            "wss://relay.example.workers.dev/custom"
+            cfg.endpoint("/api/v1/proxy/poll").as_str(),
+            "https://viewtu.be/api/v1/proxy/poll"
         );
-        assert!(normalize_ws_url("ftp://example.com").is_err());
+        cfg.base_url = normalize_base_url("https://example.com/tube/").unwrap();
+        assert_eq!(
+            cfg.endpoint("/api/v1/proxy/jobs/abc/body").as_str(),
+            "https://example.com/tube/api/v1/proxy/jobs/abc/body"
+        );
     }
 
     #[test]
@@ -777,15 +668,5 @@ mod tests {
         assert!(is_allowed_url("https://127.0.0.1/", false).is_err());
         assert!(is_allowed_url("https://localhost/", false).is_err());
         assert!(is_allowed_url("https://www.youtube.com:8443/", false).is_err());
-    }
-
-    #[test]
-    fn roundtrips_binary_frames() {
-        let id = "req-12345";
-        let payload = b"video-bytes-012345";
-        let encoded = encode_data_frame(id, payload).unwrap();
-        let (decoded_id, decoded_payload) = decode_data_frame(&encoded).unwrap();
-        assert_eq!(decoded_id, id);
-        assert_eq!(decoded_payload.as_ref(), payload);
     }
 }

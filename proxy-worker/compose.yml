@@ -9,7 +9,8 @@ services:
       - no-new-privileges:true
     environment:
       WORKER_URL: ${WORKER_URL:-https://viewtu.be}
-      PROXY_TOKEN: ${PROXY_TOKEN:?Set PROXY_TOKEN to your Cloudflare Worker secret}
+      WORKER_ID: ${WORKER_ID:-}
       MAX_CONCURRENT: ${MAX_CONCURRENT:-64}
+      POLLERS: ${POLLERS:-4}
       REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-10000}
       IDLE_TIMEOUT_MS: ${IDLE_TIMEOUT_MS:-30000}

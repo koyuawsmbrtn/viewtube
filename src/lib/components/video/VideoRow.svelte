@@ -4,6 +4,7 @@
 	import { ago } from '#lib/utils/format.js';
 	import Thumbnail from './Thumbnail.svelte';
 	import VideoMenu from './VideoMenu.svelte';
+	import MembersBadge from './MembersBadge.svelte';
 
 	/**
 	 * @type {{
@@ -34,6 +35,7 @@
 			<div class="text-fg-muted mt-1 text-xs">
 				<a href={channelHrefFor(video)} class="hover:text-fg block truncate">{video.author}</a>
 				<div class="truncate">{video.views}{#if video.views && video.published}&nbsp;•&nbsp;{/if}{ago(video.published)}</div>
+				{#if video.membersOnly}<MembersBadge />{/if}
 			</div>
 		{:else}
 			<div class="text-fg-muted text-xs">{video.views}{#if video.views && video.published}&nbsp;•&nbsp;{/if}{ago(video.published)}</div>
@@ -43,6 +45,7 @@
 					{video.author}
 				</a>
 			{/if}
+			{#if video.membersOnly}<div class="-mt-1 mb-2"><MembersBadge /></div>{/if}
 			{#if video.description}<p class="text-fg-muted line-clamp-2 text-xs"><RichText text={video.description} /></p>{/if}
 		{/if}
 	</div>

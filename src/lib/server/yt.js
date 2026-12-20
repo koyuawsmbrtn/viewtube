@@ -139,6 +139,10 @@ function bestThumb(thumbs) {
 	return t.url?.startsWith('//') ? 'https:' + t.url : t.url;
 }
 
+/** @param {any[] | undefined} badges */
+const hasMembersBadge = (badges) =>
+	(badges ?? []).some((/** @type {any} */ b) => /MEMBERS_ONLY/.test(b?.style ?? '') || /MEMBERS_ONLY/.test(b?.icon_type ?? ''));
+
 /** @param {string} s */
 export function parseDuration(s) {
 	if (!s) return 0;
@@ -171,7 +175,8 @@ export function normalize(item) {
 				published: txt(item.published),
 				live: !!item.is_live,
 				upcoming: !!item.upcoming,
-				startsAt: item.upcoming instanceof Date ? item.upcoming.getTime() : undefined
+				startsAt: item.upcoming instanceof Date ? item.upcoming.getTime() : undefined,
+				membersOnly: hasMembersBadge(item.badges)
 			};
 		}
 		case 'LockupView': {
@@ -199,7 +204,8 @@ export function normalize(item) {
 				published: upcomingBadge ? stats[0] ?? '' : stats[1] ?? '',
 				live: !upcomingBadge && badges.some((/** @type {any} */ b) => /LIVE/i.test(b.text ?? '') || b.badge_style?.includes('LIVE')),
 				upcoming: !!upcomingBadge,
-				badge: upcomingBadge?.text
+				badge: upcomingBadge?.text,
+				membersOnly: rows.some((/** @type {any} */ r) => hasMembersBadge(r.badges)) || hasMembersBadge(badges)
 			};
 		}
 		case 'Channel':

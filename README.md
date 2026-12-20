@@ -1,15 +1,14 @@
 # ViewTube
 
-An alternative YouTube web client built with SvelteKit (`@sveltejs/adapter-node`), designed to pair with an optional NAT-friendly proxy relay for routing YouTube and `googlevideo.com` traffic.
+An alternative YouTube web client built with SvelteKit (`@sveltejs/adapter-node`), designed to pair with optional proxy workers that route YouTube and `googlevideo.com` traffic from behind NAT.
 
 ## Contents
 
 - [Quick Start](#quick-start)
 - [Project Setup & Scripts](#project-setup--scripts)
-- [Proxy Worker (NAT-friendly)](#proxy-worker-nat-friendly)
-  - [1. Deploy the Cloudflare Worker relay](#1-deploy-the-cloudflare-worker-relay)
-  - [2. Spin up the Rust proxy worker (behind NAT)](#2-spin-up-the-rust-proxy-worker-behind-nat)
-  - [3. Configure ViewTube](#3-configure-viewtube)
+- [Proxy Worker](#proxy-worker)
+  - [Run a worker](#run-a-worker)
+  - [Worker settings](#worker-settings)
 - [Environment Reference](#environment-reference)
 - [Troubleshooting](#troubleshooting)
 
@@ -20,7 +19,7 @@ npm install
 npm run dev
 ```
 
-For container deployments, see `compose.yml` and configure `VIEWTUBE_PROXY_TOKEN` as described in [Configure ViewTube](https://www.google.com/search?q=%233-configure-viewtube).
+For container deployments, see `compose.yml`. To route YouTube traffic from another network, run a [proxy worker](#proxy-worker).
 
 ## Project Setup & Scripts
 
@@ -57,73 +56,64 @@ npm run build
 npm run preview
 ```
 
-## Proxy Worker (NAT-friendly)
+## Proxy Worker
 
-ViewTube can route YouTube and `googlevideo.com` traffic through a **Rust proxy worker** running behind a NAT firewall so requests use a clean residential IP and matching session without exposing any inbound ports.
+ViewTube can send its YouTube and `googlevideo.com` traffic through a **Rust proxy worker** running behind NAT, so requests leave from a clean residential IP without opening any inbound ports.
 
 ```text
-ViewTube Server --(HTTPS)--> Cloudflare Worker Relay <--(outbound WSS)-- Rust Proxy Worker (behind NAT) --(HTTPS)--> googlevideo / YouTube
+Rust Proxy Worker (behind NAT) --(HTTPS poll)--> ViewTube --(job)--> worker --(HTTPS)--> YouTube / googlevideo
 ```
 
-* **Resilient & non-blocking**: ViewTube uses fast header/connect timeouts and a circuit breaker (`VIEWTUBE_PROXY_FALLBACK=1` by default) so slow or offline workers never hang or crash the server.
-* **Architecture-independent build**: `proxy-worker/Dockerfile` builds a static Rust binary from source into a `scratch` image for the host architecture (`amd64`, `arm64`, etc.).
-* **Zero open ports**: The Rust worker connects *outbound* over `wss://` to the Cloudflare Worker Durable Object.
+* **No relay, no open ports**: the worker polls ViewTube itself over plain HTTPS (`/api/v1/proxy/poll`), fetches the upstream URL and streams the response back.
+* **Automatic**: as soon as a worker is online, ViewTube routes YouTube traffic through it. When no worker has checked in for 45 seconds, traffic goes direct again (or through `VIEWTUBE_PROXY` / IPv6 rotation if configured).
+* **Fails over fast**: if a worker does not answer within `VIEWTUBE_PROXY_TIMEOUT_MS`, the request is retried directly. Requests that change state (POST and friends) are only retried when no worker picked them up yet, so nothing gets sent twice.
+* **No auth**: workers need no token. Anyone can register a worker, so only run this on an instance where that is acceptable.
+* **Any architecture**: `proxy-worker/Dockerfile` builds a static Rust binary from source into a `scratch` image for the host (`amd64`, `arm64`, and so on).
 
-### 1. Deploy the Cloudflare Worker relay
+### Run a worker
 
-> **Prerequisite:** In Cloudflare → **DNS → Records**, set the `viewtu.be` `A` record to **Proxied** (orange cloud) with SSL/TLS mode **Full (strict)**. Worker routes (`viewtu.be/connect*`, `viewtu.be/proxy*`, `viewtu.be/proxy-health*`) do not run on DNS-only (grey cloud) records — traffic goes straight to Caddy and returns `404`.
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koyuawsmbrtn/viewtube/tree/main/cloudflare-worker)
-
-Optional settings in `cloudflare-worker/wrangler.toml`:
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `ALLOW_DIRECT` | `"false"` | Set `"true"` to proxy directly from Cloudflare when no NAT worker is connected. |
-| `HEADER_TIMEOUT_MS` | `"8000"` | Timeout waiting for a worker to send response headers before failing over. |
-| `IDLE_TIMEOUT_MS` | `"30000"` | Stream idle timeout per chunk. |
-| `MAX_PENDING` | `"128"` | Maximum concurrent proxied requests before returning `429`. |
-
-### 2. Spin up the Rust proxy worker (behind NAT)
-
-One-liner (no `git clone` required; connects directly to `https://viewtu.be`, auto-generates `PROXY_TOKEN` if omitted, prefers `podman compose` over `podman-compose` / `docker compose` / `docker-compose`, and builds the image from scratch):
+One line, no `git clone` needed. It connects to `https://viewtu.be` and prefers `podman compose` over `podman-compose` / `docker compose` / `docker-compose`:
 
 ```sh
 curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | sh
 ```
 
-Verify the relay sees the worker:
+Point it at another instance with `WORKER_URL`:
+
+```sh
+curl -fsSL https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh | WORKER_URL=https://example.com sh
+```
+
+Check that ViewTube sees the worker:
 
 ```sh
 curl https://viewtu.be/proxy-health
 ```
 
-### 3. Configure ViewTube
+### Worker settings
 
-Set `VIEWTUBE_PROXY_TOKEN` on your ViewTube server (see `compose.yml`; defaults to `https://viewtu.be` when `VIEWTUBE_PROXY_WORKER` is omitted):
-
-```yaml
-VIEWTUBE_PROXY_TOKEN: "<your-secret>"
-# Optional:
-# VIEWTUBE_PROXY_WORKER: "[https://viewtu.be](https://viewtu.be)"
-# VIEWTUBE_PROXY_TIMEOUT_MS: "8000"    # fast timeout waiting for proxy headers
-# VIEWTUBE_PROXY_COOLDOWN_MS: "15000"  # circuit-breaker pause after failures
-# VIEWTUBE_PROXY_FALLBACK: "1"         # "0" disables direct fallback when worker is down
-```
+| Variable | Default | Description |
+| --- | --- | --- |
+| `WORKER_URL` | `https://viewtu.be` | Base URL of the ViewTube instance to poll. |
+| `WORKER_ID` | container hostname | Name shown in `/proxy-health`. |
+| `MAX_CONCURRENT` | `64` | Most requests handled at once. |
+| `POLLERS` | `4` | Parallel polls waiting for jobs. |
+| `REQUEST_TIMEOUT_MS` | `10000` | Timeout for upstream response headers. |
+| `IDLE_TIMEOUT_MS` | `30000` | Upstream stream idle timeout per chunk. |
+| `HEARTBEAT_INTERVAL_MS` | `15000` | How often the worker checks in and picks up cancellations. |
 
 ## Environment Reference
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `VIEWTUBE_PROXY_TOKEN` | Yes (for proxy relay) | — | Shared secret authenticating ViewTube, the Cloudflare relay, and the Rust worker. |
-| `VIEWTUBE_PROXY_WORKER` | No | `https://viewtu.be` | Base URL of the Cloudflare Worker relay. |
-| `VIEWTUBE_PROXY_TIMEOUT_MS` | No | `8000` | Header/connect timeout (ms) before circuit-breaker failover. |
-| `VIEWTUBE_PROXY_COOLDOWN_MS` | No | `15000` | Cooldown window (ms) after proxy failures. |
-| `VIEWTUBE_PROXY_FALLBACK` | No | `1` | Allows direct fallback (`1`) or strictly requires the proxy (`0`). |
+| `VIEWTUBE_PROXY_TIMEOUT_MS` | No | `15000` | How long (ms) to wait for a worker to send response headers before going direct. |
+| `VIEWTUBE_PROXY_FALLBACK` | No | `1` | `1` sends traffic direct when no worker is online; `0` fails YouTube requests instead. |
+| `VIEWTUBE_PROXY` | No | | Outbound HTTP proxy used when no worker is online. |
+| `VIEWTUBE_IPV6_ROTATION` | No | `0` | `1` spreads direct traffic across the server's IPv6 /64. |
+| `BODY_SIZE_LIMIT` | No | `Infinity` in the Docker image | Must stay large, since workers upload whole upstream responses. |
 
 ## Troubleshooting
 
-* **`/proxy-health` fails or returns unauthorized**: Confirm `PROXY_TOKEN` matches across the Cloudflare Worker secret, the NAT worker environment, and `VIEWTUBE_PROXY_TOKEN`.
-* **Frequent `429` responses**: Raise `MAX_PENDING` in `cloudflare-worker/wrangler.toml` or check for retry storms from clients.
-* **Streams stall mid-playback**: Check `IDLE_TIMEOUT_MS` in `cloudflare-worker/wrangler.toml` and verify outbound `wss://` stability from the NAT host.
-* **Server hangs when the worker is offline**: Keep `VIEWTUBE_PROXY_FALLBACK="1"` and tune `VIEWTUBE_PROXY_TIMEOUT_MS` / `VIEWTUBE_PROXY_COOLDOWN_MS` so the circuit breaker trips quickly.
+* **`/proxy-health` shows no workers**: Check the worker logs for `connected to ...`. A reverse proxy in front of ViewTube must allow request bodies of any size and long running requests (about 40 seconds) on `/api/v1/proxy/`.
+* **Requests take about 15 seconds**: A worker took a job but never answered, so ViewTube waited for `VIEWTUBE_PROXY_TIMEOUT_MS` and went direct. Check the worker logs.
+* **Streams stall mid playback**: Raise `IDLE_TIMEOUT_MS` on the worker and check the upload stability of the NAT host.

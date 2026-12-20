@@ -11,9 +11,8 @@ export async function POST({ request, getClientAddress }) {
 	try {
 		ip = getClientAddress();
 	} catch {}
-	const res = recordHeartbeat(payload, ip);
-	if (!res.ok || !res.workerId) return json({ error: res.message ?? 'Rejected' }, { status: res.status });
-	const job = await waitForJob(res.workerId, request.signal);
-	if (!job) return new Response(null, { status: 204 });
+	const { workerId } = recordHeartbeat(payload, ip);
+	const job = await waitForJob(workerId, request.signal);
+	if (!job) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 	return json(job, { headers: { 'cache-control': 'no-store' } });
 }

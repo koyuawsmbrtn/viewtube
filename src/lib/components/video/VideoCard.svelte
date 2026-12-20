@@ -4,6 +4,7 @@
 	import { ago } from '#lib/utils/format.js';
 	import Thumbnail from './Thumbnail.svelte';
 	import VideoMenu from './VideoMenu.svelte';
+	import MembersBadge from './MembersBadge.svelte';
 
 	/** @type {{ video: import('#lib/api.js').Video & { authorThumbnail?: string }, showAvatar?: boolean }} */
 	let { video, showAvatar = true } = $props();
@@ -28,6 +29,7 @@
 				<div class="truncate">
 					{video.views}{#if video.views && video.published}&nbsp;•&nbsp;{/if}{ago(video.published)}
 				</div>
+				{#if video.membersOnly}<MembersBadge />{/if}
 			</div>
 		</div>
 		<VideoMenu {video} class="-me-2 shrink-0 self-start opacity-0 group-hover:opacity-100 focus:opacity-100" />

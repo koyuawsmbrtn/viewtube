@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 const ONLINE_TTL_MS = 45_000;
 const MAX_QUEUED = 128;
@@ -27,28 +27,6 @@ const DROP_RESPONSE_HEADERS = new Set([
 	'transfer-encoding',
 	'upgrade'
 ]);
-
-/** @param {string} token */
-function sha256(token) {
-	return createHash('sha256').update(token).digest();
-}
-
-/**
- * Authenticates a worker request using Authorization: Bearer <token> or X-Proxy-Token.
- * @param {Request} request
- * @returns {boolean}
- */
-export function isAuthorizedWorker(request) {
-	const expected = process.env.VIEWTUBE_PROXY_TOKEN?.trim() ?? '';
-	if (!expected) return false;
-	let provided = request.headers.get('x-proxy-token') ?? '';
-	if (!provided) {
-		const auth = request.headers.get('authorization') ?? '';
-		if (auth.toLowerCase().startsWith('bearer ')) provided = auth.slice(7).trim();
-	}
-	if (!provided) return false;
-	return timingSafeEqual(sha256(provided), sha256(expected));
-}
 
 /**
  * @param {any} headers
@@ -101,7 +79,7 @@ function normalizeRequestHeaders(headers) {
  *   createdAt: number,
  *   headerTimer: ReturnType<typeof setTimeout> | null,
  *   onResponse: (status: number, headers: [string, string][], statusText: string, stream: ReadableStream<Uint8Array> | null) => Promise<void>,
- *   onError: (err: Error, retryable: boolean) => void
+ *   onError: (err: Error & { claimed?: boolean }, retryable: boolean) => void
  * }} ProxyJob
  */
 
@@ -111,8 +89,7 @@ function normalizeRequestHeaders(headers) {
  *   queue: string[],
  *   jobs: Map<string, ProxyJob>,
  *   waiters: Set<(job: ProxyJob | null) => void>,
- *   cancelledByWorker: Map<string, Set<string>>,
- *   onWorkerOnline?: () => void
+ *   cancelledByWorker: Map<string, Set<string>>
  * }} BrokerState
  */
 
@@ -123,14 +100,8 @@ const state = (g.__viewtubeProxyBroker ??= {
 	queue: [],
 	jobs: new Map(),
 	waiters: new Set(),
-	cancelledByWorker: new Map(),
-	onWorkerOnline: undefined
+	cancelledByWorker: new Map()
 });
-
-/** @param {(() => void) | undefined} cb */
-export function setOnWorkerOnline(cb) {
-	state.onWorkerOnline = cb;
-}
 
 function pruneWorkers() {
 	const now = Date.now();
@@ -166,7 +137,6 @@ export function hasOnlineWorker() {
  */
 export function recordHeartbeat(payload, ip) {
 	pruneWorkers();
-	const wasEmpty = !hasOnlineWorker();
 	const rawId = typeof payload?.id === 'string' ? payload.id.trim().slice(0, 64) : '';
 	const id = rawId && /^[\w.:-]+$/.test(rawId) ? rawId : 'worker-default';
 	const prev = state.workers.get(id);
@@ -182,7 +152,6 @@ export function recordHeartbeat(payload, ip) {
 		lastIp: ip ?? prev?.lastIp ?? null
 	};
 	state.workers.set(id, info);
-	if (wasEmpty) state.onWorkerOnline?.();
 
 	const cancelled = state.cancelledByWorker.get(id);
 	const cancelJobIds = cancelled ? [...cancelled] : [];
@@ -212,7 +181,6 @@ function nextQueuedJob() {
 }
 
 /**
- * Long-polls for the next proxy job (like blossomos/forge's /api/runner/jobs/request).
  * @param {string} workerId
  * @param {AbortSignal} signal
  * @param {number} [timeoutMs]
@@ -288,7 +256,6 @@ export function cancelJob(id) {
 }
 
 /**
- * Enqueues a proxied request for any connected worker to pick up.
  * @param {{
  *   method: string,
  *   url: string,
@@ -298,7 +265,6 @@ export function cancelJob(id) {
  *   onResponse: ProxyJob['onResponse'],
  *   onError: ProxyJob['onError']
  * }} opts
- * @returns {string | null} job id, or null if rejected immediately
  */
 export function enqueueJob(opts) {
 	if (!hasOnlineWorker()) {
@@ -330,14 +296,14 @@ export function enqueueJob(opts) {
 
 	job.headerTimer = setTimeout(() => {
 		if (job.status === 'queued' || job.status === 'claimed') {
+			const claimed = job.status === 'claimed';
 			cancelJob(id);
-			job.onError(new Error('Proxy worker timed out before sending response'), true);
+			job.onError(Object.assign(new Error('Proxy worker timed out before sending response'), { claimed }), true);
 		}
 	}, opts.timeoutMs);
 
 	state.jobs.set(id, job);
 
-	// Hand directly to a waiting long-poll worker for sub-millisecond dispatch.
 	const waiterIter = state.waiters.values().next();
 	if (!waiterIter.done && waiterIter.value) {
 		waiterIter.value(job);
@@ -358,7 +324,6 @@ export function takeJobBody(id) {
 }
 
 /**
- * Delivers an upstream response stream from a worker back into the waiting dispatch call.
  * @param {string} id
  * @param {Request} request
  */
@@ -406,7 +371,6 @@ export async function deliverResponse(id, request) {
 }
 
 /**
- * Reports a worker-side fetch failure immediately so ViewTube fails fast.
  * @param {string} id
  * @param {number} status
  * @param {string} message

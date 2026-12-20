@@ -1,4 +1,5 @@
 <script>
+	import SocialMeta from '#lib/components/meta/SocialMeta.svelte';
 	import { api, qs, appendUnique } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Avatar, Button, Tabs, InfiniteScroll, Dialog, Icon, RichText, Chip } from '#lib/components/ui/index.js';
@@ -58,6 +59,7 @@
 </script>
 
 <svelte:head><title>{ch.title} • ViewTube</title></svelte:head>
+<SocialMeta title={ch.title} description={ch.description} path="/channel/{ch.id}" image={ch.avatar} imageWidth={900} imageHeight={900} type="profile" />
 
 <div class="mx-auto max-w-[1284px] px-4 pb-10 sm:px-6">
 	{#if ch.banner}

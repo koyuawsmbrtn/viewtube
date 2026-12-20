@@ -1,4 +1,5 @@
 <script>
+	import SocialMeta from '#lib/components/meta/SocialMeta.svelte';
 	import { goto } from '$app/navigation';
 	import { api, qs, appendUnique } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -34,6 +35,7 @@
 </script>
 
 <svelte:head><title>ViewTube</title></svelte:head>
+<SocialMeta title="ViewTube" description="Watch YouTube videos with ViewTube, an alternative YouTube web client." path="/" />
 
 <div class="mx-auto max-w-[2200px] px-4 sm:px-6">
 	{#if labels.length}

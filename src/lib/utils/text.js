@@ -51,3 +51,12 @@ export function segments(text) {
 	if (last < text.length) out.push({ kind: 'text', text: text.slice(last) });
 	return out;
 }
+
+/** @param {string} text @param {number} max */
+export function excerpt(text, max) {
+	const flat = text.replace(/\s+/g, ' ').trim();
+	if (flat.length <= max) return flat;
+	const cut = flat.slice(0, max);
+	const space = cut.lastIndexOf(' ');
+	return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?]+$/, '') + '…';
+}

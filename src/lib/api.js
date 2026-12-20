@@ -15,7 +15,7 @@
  * @typedef {{ label: string, lang: string, auto: boolean, url: string }} CaptionTrack
  * @typedef {{ template: string, width: number, height: number, count: number,
  *   interval: number, columns: number, rows: number }} Storyboard
- * @typedef {{ id: string, title: string, description: string, author: string, authorId: string,
+ * @typedef {{ id: string, title: string, description: string, thumbnail: string, author: string, authorId: string,
  *   authorThumbnail: string, authorVerified: boolean, subscribers: string, subscribed: boolean,
  *   liked: boolean, views: number, likes: number, published: string, relativeDate: string,
  *   lengthSeconds: number, live: boolean, keywords: string[], dash: string, chapters: Chapter[],

@@ -24,8 +24,8 @@
 	import MusicStage from './music/MusicStage.svelte';
 	import ScrubPreview from './ScrubPreview.svelte';
 
-	/** @type {{ startAt?: number }} */
-	let { startAt = 0 } = $props();
+	/** @type {{ startAt?: number, embed?: boolean }} */
+	let { startAt = 0, embed = false } = $props();
 
 	const video = $derived(playback.video);
 	const captions = new Captions(() => media, () => video);
@@ -263,7 +263,7 @@
 		}
 		const n = upNext();
 		if (!n) return;
-		if (playback.queue.length || n.list) playNext();
+		if (!embed && (playback.queue.length || n.list)) playNext();
 	}
 
 	const playPrevious = () => previousIn(time, seek);
@@ -337,7 +337,7 @@
 			changeVolume,
 			toggleMute: () => ((settings.muted = !settings.muted), showFlash(settings.muted ? 'volumeOff' : 'volumeUp')),
 			toggleFullscreen,
-			toggleTheater: () => (playback.theater = !playback.theater),
+			toggleTheater: () => embed || (playback.theater = !playback.theater),
 			toggleCaptions,
 			captionSize: (d) => (settings.captions.size = Math.min(Math.max(settings.captions.size + d, 0.5), 3)),
 			changeSpeed: (d) => (setSpeed(speed + d), showFlash('speed', `${speed}x`)),
@@ -401,8 +401,9 @@
 			role="region"
 			aria-label={playerLabel}
 			class={[
-				'group/player relative aspect-video w-full overflow-hidden bg-black text-white select-none',
-				!playback.theater && !fullscreen && 'sm:rounded-xl',
+				'group/player relative w-full overflow-hidden bg-black text-white select-none',
+				embed ? 'h-full' : 'aspect-video',
+				!embed && !playback.theater && !fullscreen && 'sm:rounded-xl',
 				fullscreen && 'aspect-auto h-dvh',
 				!showControls && 'cursor-none'
 			]}
@@ -503,7 +504,8 @@
 				{buffered}
 				live={{ start: liveStart, end: liveEnd, atEdge: atLiveEdge }}
 				segments={sb.shown}
-				hasNext={!!next}
+				hasNext={!embed && !!next}
+				{embed}
 				captionsOn={captions.index >= 0}
 				bind:settingsOpen
 				bind:scrubbing

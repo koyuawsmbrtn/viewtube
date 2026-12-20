@@ -26,6 +26,7 @@
 	let width = $state(1400);
 
 	const onWatch = $derived(page.url.pathname === '/watch');
+	const bare = $derived(page.url.pathname.startsWith('/embed/'));
 	const guide = $derived(onWatch || width < 792 ? 'drawer' : width >= 1312 && ui.guideOpen ? 'full' : 'mini');
 
 	function toggleGuide() {
@@ -61,36 +62,42 @@
 	<title>ViewTube</title>
 </svelte:head>
 
-<LoadingBar />
 <svelte:window bind:innerWidth={width} />
 
-<Masthead ontoggleguide={toggleGuide} />
-
-{#if guide === 'full'}
-	<aside class="fixed start-0 top-14 bottom-0 z-30"><Guide variant="full" /></aside>
-{:else if guide === 'mini'}
-	<Guide variant="mini" />
-{/if}
-
-{#if ui.drawerOpen}
-	<div class="fixed inset-0 z-50" role="presentation">
-		<button type="button" class="animate-fade-in absolute inset-0 bg-black/50" aria-label="Close" onclick={() => (ui.drawerOpen = false)}></button>
-		<aside class="bg-page animate-slide-up absolute start-0 top-0 bottom-0 flex flex-col shadow-2xl">
-			<div class="flex h-14 shrink-0 items-center gap-4 px-4">
-				<IconButton icon="menu" label={m.guide()} onclick={() => (ui.drawerOpen = false)} />
-				<a href="/" onclick={() => (ui.drawerOpen = false)}><Logo /></a>
-			</div>
-			<Guide variant="drawer" />
-		</aside>
-	</div>
-{/if}
-
-<main class={['pt-14', guide === 'full' ? 'ps-60' : guide === 'mini' ? 'ps-18' : '']}>
+{#if bare}
 	{@render children()}
-</main>
+	<Toaster />
+{:else}
+	<LoadingBar />
 
-<Toaster />
-<SignInDialog />
-<SaveDialog />
-<ShareDialog />
-<ShortcutsDialog />
+	<Masthead ontoggleguide={toggleGuide} />
+
+	{#if guide === 'full'}
+		<aside class="fixed start-0 top-14 bottom-0 z-30"><Guide variant="full" /></aside>
+	{:else if guide === 'mini'}
+		<Guide variant="mini" />
+	{/if}
+
+	{#if ui.drawerOpen}
+		<div class="fixed inset-0 z-50" role="presentation">
+			<button type="button" class="animate-fade-in absolute inset-0 bg-black/50" aria-label="Close" onclick={() => (ui.drawerOpen = false)}></button>
+			<aside class="bg-page animate-slide-up absolute start-0 top-0 bottom-0 flex flex-col shadow-2xl">
+				<div class="flex h-14 shrink-0 items-center gap-4 px-4">
+					<IconButton icon="menu" label={m.guide()} onclick={() => (ui.drawerOpen = false)} />
+					<a href="/" onclick={() => (ui.drawerOpen = false)}><Logo /></a>
+				</div>
+				<Guide variant="drawer" />
+			</aside>
+		</div>
+	{/if}
+
+	<main class={['pt-14', guide === 'full' ? 'ps-60' : guide === 'mini' ? 'ps-18' : '']}>
+		{@render children()}
+	</main>
+
+	<Toaster />
+	<SignInDialog />
+	<SaveDialog />
+	<ShareDialog />
+	<ShortcutsDialog />
+{/if}

@@ -1,4 +1,5 @@
 <script>
+	import SocialMeta from '#lib/components/meta/SocialMeta.svelte';
 	import { api, qs, appendUnique } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button, InfiniteScroll } from '#lib/components/ui/index.js';
@@ -37,6 +38,17 @@
 </script>
 
 <svelte:head><title>{title} • ViewTube</title></svelte:head>
+{#if data.remote}
+	<SocialMeta
+		title={title}
+		description={data.remote.description || [data.remote.author, data.remote.total].filter(Boolean).join(' • ')}
+		path="/playlist?list={data.id}"
+		image={videos[0] ? `https://i.ytimg.com/vi/${videos[0].id}/hqdefault.jpg` : ''}
+		imageWidth={480}
+		imageHeight={360}
+		card="summary_large_image"
+	/>
+{/if}
 
 <div class="mx-auto flex max-w-[1284px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row">
 	<aside class="relative shrink-0 overflow-hidden rounded-2xl p-6 text-white lg:sticky lg:top-20 lg:h-[calc(100dvh-104px)] lg:w-90">

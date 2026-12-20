@@ -16,6 +16,7 @@
 	 *   live: { start: number, end: number, atEdge: boolean },
 	 *   segments: import('#lib/api.js').Segment[],
 	 *   hasNext: boolean,
+	 *   embed?: boolean,
 	 *   captionsOn: boolean,
 	 *   settingsOpen: boolean,
 	 *   scrubbing: boolean,
@@ -41,6 +42,7 @@
 		live,
 		segments,
 		hasNext,
+		embed = false,
 		captionsOn,
 		settingsOpen = $bindable(),
 		scrubbing = $bindable(),
@@ -114,7 +116,7 @@
 			<IconButton icon="captions" label={m.subtitles() + ' (c)'} onclick={oncaptions} class={captionsOn ? 'after:bg-accent relative after:absolute after:inset-x-2.5 after:bottom-1.5 after:h-0.5 after:rounded' : ''} />
 		{/if}
 		<IconButton icon="settings" label={m.settings()} onclick={() => (settingsOpen = !settingsOpen)} class={settingsOpen ? 'rotate-30' : ''} />
-		{#if !fullscreen}
+		{#if !fullscreen && !embed}
 			<IconButton icon="theater" label={(playback.theater ? m.default_view() : m.theater_mode()) + ' (t)'} onclick={() => (playback.theater = !playback.theater)} />
 		{/if}
 		<IconButton icon={fullscreen ? 'fullscreenExit' : 'fullscreen'} label={(fullscreen ? m.exit_fullscreen() : m.fullscreen()) + ' (f)'} onclick={onfullscreen} />

@@ -94,6 +94,7 @@ export async function GET({ params, url, cookies }) {
 	const likeButton = info.primary_info?.menu?.top_level_buttons?.find?.((/** @type {any} */ x) => x.type === 'SegmentedLikeDislikeButtonView');
 
 	const description = info.secondary_info?.description?.toString() ?? b.short_description ?? '';
+	const thumb = b.thumbnail?.find?.((/** @type {any} */ t) => /\/vi(?:_webp)?\//.test(t.url ?? ''))?.url?.split('?')[0];
 	return json(
 		{
 			id: params.id,
@@ -101,6 +102,7 @@ export async function GET({ params, url, cookies }) {
 			music: b.category === 'Music' && description.includes(AUTO_GENERATED),
 			title: b.title,
 			description,
+			thumbnail: thumb ?? `https://i.ytimg.com/vi/${params.id}/hqdefault.jpg`,
 			author: b.author ?? owner?.author?.name ?? '',
 			authorId: b.channel_id ?? owner?.author?.id ?? '',
 			authorThumbnail: avatars.at(-1)?.url ?? '',

@@ -11,6 +11,7 @@
 	import QueuePanel from '#lib/components/watch/QueuePanel.svelte';
 	import Comments from '#lib/components/comments/Comments.svelte';
 	import LiveChat from '#lib/components/live/LiveChat.svelte';
+	import SocialMeta from '#lib/components/meta/SocialMeta.svelte';
 
 	let { data } = $props();
 	const video = $derived(data.video);
@@ -42,9 +43,23 @@
 	$effect(() => () => (playback.video = null));
 
 	const theater = $derived(playback.theater && wide);
+	const hd = $derived(video.thumbnail?.includes('maxres'));
 </script>
 
 <svelte:head><title>{video.title} • ViewTube</title></svelte:head>
+<SocialMeta
+	title={video.title}
+	description={video.description}
+	path="/watch?v={video.id}"
+	image={video.thumbnail}
+	imageWidth={hd ? 1280 : 480}
+	imageHeight={hd ? 720 : 360}
+	type="video.other"
+	card="player"
+	player="/embed/{video.id}"
+	keywords={video.keywords}
+	oembed
+/>
 <svelte:window bind:innerWidth={width} />
 
 <div

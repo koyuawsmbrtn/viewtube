@@ -5,6 +5,7 @@ import { sessionId } from '#lib/server/auth.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { region, parseDuration } from '#lib/server/yt.js';
+import { mixPage, mixContinuation, subscriptionPool, unseen } from '#lib/server/homeMix.js';
 
 const CHIPS = ['all', 'music', 'gaming', 'news', 'sports', 'movies', 'podcasts', 'learning', 'comedy', 'cooking'];
 /** @type {Record<string, () => string>} */
@@ -81,22 +82,44 @@ async function rss(id) {
 	});
 }
 
+/**
+ * @param {string | undefined} sid
+ * @param {string} token
+ * @returns {Promise<{ videos: any[], continuation: string | null }>}
+ */
+async function nextPage(sid, token) {
+	if (token.startsWith('tv:')) {
+		const yt = await authedClient(sid);
+		if (!yt) error(401, 'Not signed in');
+		const page = await tvBrowse(yt, { continuation: token.slice(3) });
+		return { videos: page.items, continuation: page.continuation && `tv:${page.continuation}` };
+	}
+	const prev = recall(token);
+	if (!prev) error(410, 'Continuation expired');
+	const page = await prev.getContinuation();
+	return { videos: normalizeAll(page.videos ?? page.contents ?? []), continuation: page.has_continuation ? remember(page) : null };
+}
+
+/** @param {any} yt */
+async function subscriptionVideos(yt) {
+	try {
+		const f = /** @type {any} */ (await yt.getSubscriptionsFeed());
+		return normalizeAll(f.videos ?? f.contents ?? []);
+	} catch {
+		return [];
+	}
+}
+
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url, cookies }) {
 	const sid = sessionId(cookies, url);
 	const token = url.searchParams.get('continuation');
-	if (token?.startsWith('tv:')) {
-		const yt = await authedClient(sid);
-		if (!yt) error(401, 'Not signed in');
-		const page = await tvBrowse(yt, { continuation: token.slice(3) });
-		return json({ videos: page.items, continuation: page.continuation && `tv:${page.continuation}` });
+	if (token?.startsWith('mix:')) {
+		const page = await mixContinuation(token.slice(4), (next) => nextPage(sid, next));
+		if (!page) error(410, 'Continuation expired');
+		return json(page);
 	}
-	if (token) {
-		const prev = recall(token);
-		if (!prev) error(410, 'Continuation expired');
-		const page = await prev.getContinuation();
-		return json({ videos: normalizeAll(page.videos ?? page.contents ?? []), continuation: page.has_continuation ? remember(page) : null });
-	}
+	if (token) return json(await nextPage(sid, token));
 
 	const type = url.searchParams.get('type') ?? 'home';
 	const yt = await authedClient(sid).catch(() => null);
@@ -120,10 +143,21 @@ export async function GET({ url, cookies }) {
 				const videos = live.map((l) => ({ type: 'video', id: l.videoId, title: l.title, author: l.channel, authorId: l.channelId, authorThumbnail: l.avatar, thumbnail: `https://i.ytimg.com/vi/${l.videoId}/hqdefault.jpg`, duration: '', views: l.viewers, published: '', live: true }));
 				return json({ chips, videos, continuation: null, personalized: true });
 			}
+			if (chip === 'all') {
+				const [page, subs] = await Promise.all([
+					tvBrowse(yt, { browseId: 'FEwhat_to_watch' }).catch(() => null),
+					tvBrowse(yt, { browseId: 'FEsubscriptions' }).catch(() => null)
+				]);
+				if (page?.items.length || subs?.items.length) {
+					const mixed = mixPage(page?.items ?? [], subscriptionPool(subs?.items ?? []), page?.continuation ? `tv:${page.continuation}` : null);
+					return json({ chips, ...mixed, personalized: true });
+				}
+			}
 			const browseId = { recent: 'FEsubscriptions', watched: 'FEhistory' }[chip] ?? 'FEwhat_to_watch';
 			const page = await tvBrowse(yt, { browseId }).catch(() => null);
 			if (page?.items.length) {
-				return json({ chips, videos: page.items, continuation: page.continuation && `tv:${page.continuation}`, personalized: true });
+				const videos = chip === 'watched' ? page.items : page.items.filter(unseen);
+				return json({ chips, videos, continuation: page.continuation && `tv:${page.continuation}`, personalized: true });
 			}
 		}
 	}
@@ -151,9 +185,15 @@ export async function GET({ url, cookies }) {
 		const ordered = selected ? [selected, ...usable.filter((/** @type {any} */ c) => c !== selected)] : usable;
 		const chipList = ordered.map((/** @type {any} */ c) => ({ id: label(c), label: label(c) }));
 		const wanted = chip ? usable.find((/** @type {any} */ c) => label(c) === chip) : null;
-		if (wanted && wanted !== selected) f = await f.getFilteredFeed(wanted);
-		const videos = normalizeAll(f.videos ?? f.contents ?? []);
-		if (videos.length) return json({ chips: chipList, videos, continuation: f.has_continuation ? remember(f) : null, personalized: true });
+		const mixing = !wanted || wanted === selected;
+		if (!mixing) f = await f.getFilteredFeed(wanted);
+		const subs = mixing ? await subscriptionVideos(yt) : [];
+		const recs = normalizeAll(f.videos ?? f.contents ?? []);
+		const next = f.has_continuation ? remember(f) : null;
+		if (recs.length || subs.length) {
+			const page = mixing ? mixPage(recs, subscriptionPool(subs), next) : { videos: recs.filter(unseen), continuation: next };
+			return json({ chips: chipList, ...page, personalized: true });
+		}
 	}
 
 	return json({ ...(await trending(chip)), personalized: false });

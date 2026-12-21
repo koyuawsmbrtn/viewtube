@@ -321,5 +321,10 @@
 	"you": "You",
 	"you_signed_out": "Signed out, your history, Watch later, playlists and subscriptions are saved in this browser.",
 	"your_data": "Your data",
-	"your_data_hint": "Back up or restore your settings, history, subscriptions and local playlists."
+	"your_data_hint": "Back up or restore your settings, history, subscriptions and local playlists.",
+	"remove_watched_videos": "Remove watched videos",
+	"toast_no_watched_videos": "No watched videos to remove",
+	"toast_removed_watched": "Removed {count} watched videos",
+	"toast_removed_from_playlist": "Removed from playlist",
+	"info_cards": "Info cards"
 }

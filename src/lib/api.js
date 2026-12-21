@@ -1,7 +1,7 @@
 /**
  * @typedef {{ type: 'video', id: string, title: string, author: string, authorId: string,
  *   thumbnail: string, duration: string, views: string, published: string, live: boolean,
- *   upcoming?: boolean, startsAt?: number, badge?: string, membersOnly?: boolean }} Video
+ *   upcoming?: boolean, startsAt?: number, badge?: string, membersOnly?: boolean, watched?: number }} Video
  * @typedef {{ type: 'channel', id: string, title: string, thumbnail: string, handle: string,
  *   subscribers: string, videoCount: string, description: string }} Channel
  * @typedef {{ type: 'playlist', id: string, title: string, author: string, authorId: string,
@@ -15,12 +15,19 @@
  * @typedef {{ label: string, lang: string, auto: boolean, url: string }} CaptionTrack
  * @typedef {{ template: string, width: number, height: number, count: number,
  *   interval: number, columns: number, rows: number }} Storyboard
+ * @typedef {{ style: string, title: string, metadata: string, image: string, icon: string, duration: string,
+ *   playlistLength: string, left: number, top: number, width: number, aspect: number, start: number, end: number,
+ *   href: string, external: boolean }} EndscreenElement
+ * @typedef {{ kind: 'video' | 'playlist' | 'channel' | 'link', title: string, subtitle: string, image: string, badge: string,
+ *   href: string, external: boolean, teaser: string, start: number, teaserFor: number }} InfoCard
+ * @typedef {{ image: string, channel: string, href: string, start: number, end: number }} Watermark
  * @typedef {{ id: string, title: string, description: string, thumbnail: string, author: string, authorId: string,
  *   authorThumbnail: string, authorVerified: boolean, subscribers: string, subscribed: boolean,
  *   liked: boolean, views: number, likes: number, published: string, relativeDate: string,
  *   lengthSeconds: number, live: boolean, keywords: string[], dash: string, chapters: Chapter[],
  *   category: string, music: boolean, hls: string | null, upcoming: boolean, startsAt: number | null, unplayable: { reason: string, kind: import('#lib/utils/unavailable.js').UnavailableKind } | null,
  *   storyboard: Storyboard | null, captions: CaptionTrack[],
+ *   endscreen?: EndscreenElement[], cards?: InfoCard[], watermark?: Watermark | null,
  *   translationLanguages: {lang: string, label: string}[], related: Item[], nextId: string | null }} VideoDetails
  * @typedef {{ start: number, end: number, category: string, action: string, uuid: string }} Segment
  * @typedef {{ text?: string, emoji?: string, alt?: string }} ChatRun

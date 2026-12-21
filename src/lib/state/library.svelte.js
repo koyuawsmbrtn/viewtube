@@ -59,8 +59,45 @@ export async function removeFromWatchLater(id) {
 			local.watchLater = local.watchLater.filter((v) => v.id !== id);
 		}
 		toast(m.toast_removed_watch_later());
+		return true;
 	} catch (e) {
 		toast(/** @type {Error} */ (e).message);
+		return false;
+	}
+}
+
+/** @param {import('#lib/api.js').Item} item */
+export function isSeen(item) {
+	return item.type === 'video' && ((item.watched ?? 0) >= 50 || watchedFraction(item.id) >= 0.5);
+}
+
+/** @param {Video} video */
+export function isWatched(video) {
+	return (video.watched ?? 0) >= 90 || watchedFraction(video.id) >= 0.9;
+}
+
+/** @param {string} playlistId @param {Video[]} videos @returns {Promise<string[]>} */
+export async function removeWatched(playlistId, videos) {
+	const ids = [...new Set(videos.filter(isWatched).map((v) => v.id))];
+	if (!ids.length) {
+		toast(m.toast_no_watched_videos());
+		return [];
+	}
+	try {
+		if (playlistId.startsWith('local-')) {
+			const pl = local.playlists.find((p) => p.id === playlistId);
+			if (pl) pl.videos = pl.videos.filter((v) => !ids.includes(v.id));
+		} else if (playlistId === 'WL' && !auth.state.signedIn) {
+			local.watchLater = local.watchLater.filter((v) => !ids.includes(v.id));
+		} else {
+			for (let i = 0; i < ids.length; i += 100) await post(`/playlists/${playlistId}`, { action: 'removeMany', videoIds: ids.slice(i, i + 100) });
+			if (playlistId === 'WL') remote.watchLater = remote.watchLater.filter((x) => !ids.includes(x));
+		}
+		toast(m.toast_removed_watched({ count: ids.length }));
+		return ids;
+	} catch (e) {
+		toast(/** @type {Error} */ (e).message);
+		return [];
 	}
 }
 
@@ -92,14 +129,21 @@ export async function addToPlaylist(playlistId, name, video) {
 	}
 }
 
-/** @param {string} playlistId @param {string} videoId */
+/** @param {string} playlistId @param {string} videoId @returns {Promise<boolean>} */
 export async function removeFromPlaylist(playlistId, videoId) {
 	if (playlistId === 'WL') return removeFromWatchLater(videoId);
-	if (playlistId.startsWith('local-')) {
-		const pl = local.playlists.find((p) => p.id === playlistId);
-		if (pl) pl.videos = pl.videos.filter((v) => v.id !== videoId);
-	} else {
-		await post(`/playlists/${playlistId}`, { action: 'remove', videoId });
+	try {
+		if (playlistId.startsWith('local-')) {
+			const pl = local.playlists.find((p) => p.id === playlistId);
+			if (pl) pl.videos = pl.videos.filter((v) => v.id !== videoId);
+		} else {
+			await post(`/playlists/${playlistId}`, { action: 'remove', videoId });
+		}
+		toast(m.toast_removed_from_playlist());
+		return true;
+	} catch (e) {
+		toast(/** @type {Error} */ (e).message);
+		return false;
 	}
 }
 

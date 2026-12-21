@@ -321,5 +321,10 @@
 	"you": "Du",
 	"you_signed_out": "Abgemeldet werden dein Verlauf, „Später ansehen“, Playlists und Abos in diesem Browser gespeichert.",
 	"your_data": "Deine Daten",
-	"your_data_hint": "Sichere oder stelle deine Einstellungen, deinen Verlauf, deine Abos und lokalen Playlists wieder her."
+	"your_data_hint": "Sichere oder stelle deine Einstellungen, deinen Verlauf, deine Abos und lokalen Playlists wieder her.",
+	"remove_watched_videos": "Angesehene Videos entfernen",
+	"toast_no_watched_videos": "Keine angesehenen Videos zum Entfernen",
+	"toast_removed_watched": "{count} angesehene Videos entfernt",
+	"toast_removed_from_playlist": "Aus der Playlist entfernt",
+	"info_cards": "Infokarten"
 }

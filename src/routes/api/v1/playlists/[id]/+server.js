@@ -136,12 +136,17 @@ export async function POST({ params, url, cookies, request }) {
 	const yt = await authedClient(sessionId(cookies, url));
 	if (!yt) error(401, 'Not signed in');
 	if (!ID.test(params.id)) error(400, 'Bad playlist id');
-	const { action, videoId } = await request.json();
-	if (!/^[\w-]{11}$/.test(videoId)) error(400, 'Bad video id');
+	const { action, videoId, videoIds } = await request.json();
+	const ids = action === 'removeMany' ? videoIds : [videoId];
+	if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every((v) => /^[\w-]{11}$/.test(v))) error(400, 'Bad video id');
+	/** @type {Record<string, string>[]} */
+	let actions;
+	if (action === 'add') actions = ids.map((id) => ({ action: 'ACTION_ADD_VIDEO', addedVideoId: id }));
+	else if (action === 'remove' || action === 'removeMany') actions = ids.map((id) => ({ action: 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID', removedVideoId: id }));
+	else error(400, 'Unknown action');
 	try {
-		if (action === 'add') await yt.playlist.addVideos(params.id, [videoId]);
-		else if (action === 'remove') await yt.playlist.removeVideos(params.id, [videoId]);
-		else error(400, 'Unknown action');
+		const r = /** @type {any} */ (await yt.actions.execute('/browse/edit_playlist', { playlistId: params.id, actions }));
+		if (r.data?.status && r.data.status !== 'STATUS_SUCCEEDED') error(502, 'YouTube rejected the change');
 	} catch (e) {
 		if (/** @type {any} */ (e)?.status) throw e;
 		error(502, /** @type {Error} */ (e).message);

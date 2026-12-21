@@ -302,5 +302,10 @@
 	"you": "Tú",
 	"you_signed_out": "Sin sesión, tu historial, Ver más tarde, listas y suscripciones se guardan en este navegador.",
 	"your_data": "Tus datos",
-	"your_data_hint": "Haz una copia o restaura tu configuración, historial, suscripciones y listas locales."
+	"your_data_hint": "Haz una copia o restaura tu configuración, historial, suscripciones y listas locales.",
+	"remove_watched_videos": "Quitar videos vistos",
+	"toast_no_watched_videos": "No hay videos vistos para quitar",
+	"toast_removed_watched": "Se quitaron {count} videos vistos",
+	"toast_removed_from_playlist": "Se quitó de la lista",
+	"info_cards": "Tarjetas de información"
 }

@@ -6,6 +6,7 @@ import { sessionId } from '#lib/server/auth.js';
 import { AUTO_GENERATED } from '#lib/server/music.js';
 import { classify } from '#lib/utils/unavailable.js';
 import { rotate, egressContext } from '#lib/server/egress.js';
+import { endscreen, cards, watermark } from '#lib/server/annotations.js';
 
 /** @param {any} info */
 function chapters(info) {
@@ -127,6 +128,9 @@ export async function GET({ params, url, cookies }) {
 					: null,
 			chapters: chapters(info),
 			storyboard: storyboard(info),
+			endscreen: endscreen(info),
+			cards: cards(info),
+			watermark: watermark(info),
 			captions: captions(info),
 			translationLanguages: (info.captions?.translation_languages ?? []).map((/** @type {any} */ l) => ({
 				lang: l.language_code,

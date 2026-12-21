@@ -213,7 +213,8 @@ export function normalize(item) {
 				live: !!item.is_live,
 				upcoming: !!item.upcoming,
 				startsAt: item.upcoming instanceof Date ? item.upcoming.getTime() : undefined,
-				membersOnly: hasMembersBadge(item.badges)
+				membersOnly: hasMembersBadge(item.badges),
+				watched: watchedPercent(item)
 			};
 		}
 		case 'LockupView': {
@@ -242,7 +243,8 @@ export function normalize(item) {
 				live: !upcomingBadge && badges.some((/** @type {any} */ b) => /LIVE/i.test(b.text ?? '') || b.badge_style?.includes('LIVE')),
 				upcoming: !!upcomingBadge,
 				badge: upcomingBadge?.text,
-				membersOnly: rows.some((/** @type {any} */ r) => hasMembersBadge(r.badges)) || hasMembersBadge(badges)
+				membersOnly: rows.some((/** @type {any} */ r) => hasMembersBadge(r.badges)) || hasMembersBadge(badges),
+				watched: watchedPercent(item)
 			};
 		}
 		case 'Channel':
@@ -265,6 +267,16 @@ export function normalize(item) {
 		default:
 			return null;
 	}
+}
+
+/** @param {any} item @returns {number | undefined} */
+function watchedPercent(item) {
+	const resume = (item.thumbnail_overlays ?? []).find((/** @type {any} */ o) => o.percent_duration_watched != null);
+	if (resume) return Number(resume.percent_duration_watched) || 0;
+	for (const o of item.content_image?.overlays ?? []) {
+		if (o.progress_bar?.start_percent != null) return Number(o.progress_bar.start_percent) || 0;
+	}
+	return undefined;
 }
 
 /** @param {any} item */

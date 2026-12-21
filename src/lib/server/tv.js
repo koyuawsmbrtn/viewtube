@@ -48,6 +48,8 @@ function fromTile(tile) {
 	if (tile.contentType !== 'TILE_CONTENT_TYPE_VIDEO' || !tile.contentId) return null;
 
 	const status = overlays.map((/** @type {any} */ o) => o.thumbnailOverlayTimeStatusRenderer).find(Boolean);
+	const resume = overlays.map((/** @type {any} */ o) => o.thumbnailOverlayResumePlaybackRenderer).find(Boolean);
+	const watched = resume ? Number(resume.percentDurationWatched) || 0 : undefined;
 	const duration = text(status?.text);
 	const badges = JSON.stringify(lines);
 	const live = status?.style === 'LIVE' || /BADGE_STYLE_TYPE_LIVE_NOW|"LIVE"/.test(badges);
@@ -68,7 +70,8 @@ function fromTile(tile) {
 		views: second.find((/** @type {string} */ s) => /\d/.test(s) && !/ago|vor|il y a|hace|前/i.test(s)) ?? second[0] ?? '',
 		published: second.find((/** @type {string} */ s) => s !== second[0]) ?? '',
 		live,
-		membersOnly
+		membersOnly,
+		watched
 	};
 }
 

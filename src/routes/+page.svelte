@@ -8,10 +8,31 @@
 	import { countryName } from '#lib/utils/locale.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { accountSubs } from '#lib/state/subscriptions.svelte.js';
+	import { local, isSeen } from '#lib/state/library.svelte.js';
+	import { interleave, subscriptionPool } from '#lib/utils/feedMix.js';
 
 	let { data } = $props();
 
 	let videos = $derived(data.feed.videos);
+	const fresh = $derived(videos.filter((v) => !isSeen(v)));
+	/** @type {any[]} */
+	let localPool = [];
+
+	$effect(() => {
+		const onAll = data.chip === (data.feed.chips[0]?.id ?? 'all');
+		const channels = local.subscriptions.map((c) => c.id).slice(0, 100);
+		if (auth.state.signedIn || !onAll || !channels.length) return;
+		const base = data.feed.videos;
+		let stale = false;
+		api(`/feed${qs({ type: 'subscriptions', channels: channels.join(',') })}`)
+			.then((/** @type {any} */ r) => {
+				if (stale) return;
+				localPool = subscriptionPool(r.videos);
+				videos = interleave(base, localPool, new Set());
+			})
+			.catch(() => {});
+		return () => (stale = true);
+	});
 	let continuation = $derived(data.feed.continuation);
 	let switching = $state(false);
 	const labels = $derived(data.feed.chips.map((c) => c.label));
@@ -28,7 +49,7 @@
 		if (!continuation) return false;
 		const r = /** @type {any} */ (await api(`/feed${qs({ continuation })}`));
 		const before = videos.length;
-		videos = appendUnique(videos, r.videos);
+		videos = appendUnique(videos, localPool.length ? interleave(r.videos, localPool, new Set(videos.map((v) => v.id))) : r.videos);
 		continuation = videos.length > before ? r.continuation : null;
 		return videos.length > before;
 	}
@@ -49,8 +70,8 @@
 	{/if}
 
 	<div class={['pt-4 pb-10 transition-opacity', switching && 'opacity-50']}>
-		{#if videos.length || switching}
-			<VideoGrid items={videos} loading={switching && !videos.length} />
+		{#if fresh.length || switching}
+			<VideoGrid items={fresh} loading={switching && !fresh.length} />
 		{:else}
 			<p class="text-fg-muted py-24 text-center">{m.nothing_here()}</p>
 		{/if}

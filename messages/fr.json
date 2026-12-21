@@ -302,5 +302,10 @@
 	"you": "Vous",
 	"you_signed_out": "Sans connexion, votre historique, À regarder plus tard, vos playlists et vos abonnements sont enregistrés dans ce navigateur.",
 	"your_data": "Vos données",
-	"your_data_hint": "Sauvegardez ou restaurez vos paramètres, votre historique, vos abonnements et vos playlists locales."
+	"your_data_hint": "Sauvegardez ou restaurez vos paramètres, votre historique, vos abonnements et vos playlists locales.",
+	"remove_watched_videos": "Supprimer les vidéos regardées",
+	"toast_no_watched_videos": "Aucune vidéo regardée à supprimer",
+	"toast_removed_watched": "{count} vidéos regardées supprimées",
+	"toast_removed_from_playlist": "Supprimée de la playlist",
+	"info_cards": "Fiches info"
 }

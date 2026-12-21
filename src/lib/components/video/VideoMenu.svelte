@@ -23,8 +23,7 @@
 		<MenuItem
 			icon="delete"
 			onclick={async () => {
-				await removeFromPlaylist(playlistId, video.id);
-				onremoved?.();
+				if (await removeFromPlaylist(playlistId, video.id)) onremoved?.();
 			}}>{m.remove_from_playlist()}</MenuItem
 		>
 	{/if}

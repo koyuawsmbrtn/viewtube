@@ -4,7 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button, InfiniteScroll } from '#lib/components/ui/index.js';
 	import VideoRow from '#lib/components/video/VideoRow.svelte';
-	import { local } from '#lib/state/library.svelte.js';
+	import { local, removeWatched } from '#lib/state/library.svelte.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { playback } from '#lib/state/player.svelte.js';
 	import { ui } from '#lib/state/ui.svelte.js';
@@ -27,6 +27,19 @@
 		const r = /** @type {any} */ (await api(`/playlists/${data.id}${qs({ continuation })}`));
 		remoteVideos = appendUnique(remoteVideos, r.videos);
 		continuation = r.continuation;
+	}
+
+	let clearing = $state(false);
+
+	async function clearWatched() {
+		clearing = true;
+		try {
+			if (!localList) while (continuation) await more();
+			const gone = await removeWatched(data.id, videos);
+			if (!localList) remoteVideos = remoteVideos.filter((/** @type {{ id: string }} */ x) => !gone.includes(x.id));
+		} finally {
+			clearing = false;
+		}
 	}
 
 	function shuffle() {
@@ -69,6 +82,9 @@
 					<Button variant="inverse" icon="play" class="flex-1 !bg-white !text-black" href="/watch?v={videos[0].id}&list={data.id}&index=1">{m.play_all()}</Button>
 					<Button icon="shuffle" class="flex-1 !bg-white/20 !text-white" onclick={shuffle}>{m.shuffle()}</Button>
 				</div>
+				{#if data.id === 'WL'}
+					<Button icon="delete" class="mt-2 w-full !bg-white/20 !text-white" disabled={clearing} onclick={clearWatched}>{m.remove_watched_videos()}</Button>
+				{/if}
 			{/if}
 		</div>
 	</aside>

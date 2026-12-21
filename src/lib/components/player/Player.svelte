@@ -23,6 +23,10 @@
 	import SegmentPrompt from './SegmentPrompt.svelte';
 	import MusicStage from './music/MusicStage.svelte';
 	import ScrubPreview from './ScrubPreview.svelte';
+	import PausedInfo from './PausedInfo.svelte';
+	import EndScreen from './EndScreen.svelte';
+	import InfoCards from './InfoCards.svelte';
+	import Watermark from './Watermark.svelte';
 
 	/** @type {{ startAt?: number, embed?: boolean }} */
 	let { startAt = 0, embed = false } = $props();
@@ -377,6 +381,9 @@
 	}
 
 	const showControls = $derived(controlsVisible || paused || !!error);
+	const showPausedInfo = $derived(!embed && !video?.music && paused && !ended && !starting && !error && scrubTime == null && !settingsOpen);
+	const extras = $derived(!video?.music && !video?.live && !error);
+	const endscreenActive = $derived(!!video?.endscreen?.some((e) => time >= e.start));
 
 	/** @type {{ icon: import('#lib/components/ui/icons.js').IconName, label: string, run: () => void, checked?: boolean }[]} */
 	const contextItems = $derived([
@@ -440,6 +447,19 @@
 
 			{#if scrubTime != null && video.storyboard}
 				<ScrubPreview storyboard={video.storyboard} time={scrubTime} width={playerWidth} height={playerHeight} />
+			{/if}
+
+			{#if extras}
+				<PausedInfo {video} visible={showPausedInfo} />
+				{#if video.endscreen?.length}
+					<EndScreen elements={video.endscreen} {time} {ended} />
+				{/if}
+				{#if video.watermark && !endscreenActive}
+					<Watermark watermark={video.watermark} {time} raised={showControls} />
+				{/if}
+				{#if video.cards?.length}
+					<InfoCards cards={video.cards} {time} controls={showControls} />
+				{/if}
 			{/if}
 
 			<CaptionsOverlay track={captions.track} raised={showControls} {playerHeight} />

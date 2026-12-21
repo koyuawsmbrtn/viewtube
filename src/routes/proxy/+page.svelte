@@ -6,6 +6,8 @@
 
 	const DEPLOY_URL =
 		'https://deploy.workers.cloudflare.com/?url=https://github.com/koyuawsmbrtn/viewtube/tree/main/proxy-worker/cloudflare';
+	const SOURCE_LINK =
+		'<a href="https://codeberg.org/koyuspace/viewtube/src/branch/main/proxy-worker" target="_blank" rel="noopener noreferrer">Codeberg</a>';
 	const SETUP_URL = 'https://codeberg.org/koyuspace/viewtube/raw/branch/main/proxy-worker/setup.sh';
 
 	const origin = $derived(page.url.origin);
@@ -45,62 +47,39 @@
 >
 	<h1>{m.run_a_proxy()}</h1>
 
-	<p>
-		ViewTube talks to YouTube on your behalf. When many people watch through one server, YouTube starts to see that server as a bot
-		and blocks it. A proxy worker lends ViewTube another way out to the internet, so the load is spread over many connections and
-		everyone keeps watching.
-	</p>
-	<p>
-		The worker connects to ViewTube by itself, picks up requests for YouTube, fetches them and sends the answers back. It needs no open
-		ports, no account and no sign in. It only ever talks to YouTube and Google video hosts.
-	</p>
+	<p>{m.proxy_intro()}</p>
+	<p>{m.proxy_how()}</p>
 	{#if online !== null}
 		<p class="text-fg-muted text-sm">
-			{online === 1 ? '1 worker is' : `${online} workers are`} connected to this instance right now.
+			{online === 1 ? m.proxy_online_one() : m.proxy_online({ count: online })}
 		</p>
 	{/if}
 
 	<h2>Cloudflare Workers</h2>
-	<p>
-		The quickest way. Press the button, sign in to Cloudflare and confirm. It runs on the free plan, and you can delete it from your
-		Cloudflare dashboard at any time.
-	</p>
+	<p>{m.proxy_cloudflare_text()}</p>
 	<p>
 		<a href={DEPLOY_URL} target="_blank" rel="noopener noreferrer" class="inline-block">
-			<img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" height="32" />
+			<img src="https://deploy.workers.cloudflare.com/button" alt={m.proxy_deploy_alt()} height="32" />
 		</a>
 	</p>
 	{#if !isDefault}
-		<p>
-			The worker serves viewtu.be unless told otherwise. To serve this instance, set <code class="font-mono">WORKER_URL</code> to the
-			address below while setting it up, or later under Settings, Variables and Secrets of the worker.
-		</p>
+		<p>{@html m.proxy_cloudflare_instance({ variable: '<code class="font-mono">WORKER_URL</code>' })}</p>
 		{@render code(origin)}
 	{/if}
-	<p class="text-fg-muted text-sm">
-		Cloudflare sends the traffic from its own data centers. That helps spread the load, but YouTube trusts home connections more, so
-		running the worker at home helps the most.
-	</p>
+	<p class="text-fg-muted text-sm">{m.proxy_cloudflare_note()}</p>
 
-	<h2>At home or on a server</h2>
-	<p>
-		Any always on computer with Docker or Podman works: a home server, a Raspberry Pi, a NAS or a spare laptop. Run this one line in a
-		terminal. It downloads the worker, builds it for your machine and keeps it running in the background.
-	</p>
+	<h2>{m.proxy_home_title()}</h2>
+	<p>{m.proxy_home_text()}</p>
 	{@render code(command)}
-	<p>Check that the worker shows up here:</p>
+	<p>{m.proxy_home_check()}</p>
 	{@render code(`${origin}/proxy-health`)}
 
-	<h2>Good to know</h2>
+	<h2>{m.proxy_good_to_know()}</h2>
 	<ul>
-		<li>The worker only passes through requests to YouTube and Google. It cannot be used to reach anything else.</li>
-		<li>Videos people watch through your worker use your upload bandwidth.</li>
-		<li>If your worker goes offline, ViewTube notices within a minute and carries on without it.</li>
-		<li>
-			The source code of both workers is on <a href="https://codeberg.org/koyuspace/viewtube/src/branch/main/proxy-worker" target="_blank"
-				rel="noopener noreferrer">Codeberg</a
-			>.
-		</li>
+		<li>{m.proxy_fact_scope()}</li>
+		<li>{m.proxy_fact_bandwidth()}</li>
+		<li>{m.proxy_fact_offline()}</li>
+		<li>{@html m.proxy_fact_source({ link: SOURCE_LINK })}</li>
 	</ul>
 
 	<p class="mt-6">

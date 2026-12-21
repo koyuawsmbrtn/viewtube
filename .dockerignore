@@ -7,3 +7,5 @@ build
 .env.*
 src/lib/paraglide
 project.inlang/cache
+proxy-worker/cloudflare/node_modules
+proxy-worker/cloudflare/.wrangler

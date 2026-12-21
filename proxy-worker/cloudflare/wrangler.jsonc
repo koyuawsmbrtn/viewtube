@@ -1,0 +1,20 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "viewtube-proxy-worker",
+	"main": "src/index.js",
+	"compatibility_date": "2026-11-01",
+	"vars": {
+		"WORKER_URL": "https://viewtu.be",
+		"WORKER_ID": "",
+		"POLLERS": "4"
+	},
+	"durable_objects": {
+		"bindings": [
+			{ "name": "POLLER", "class_name": "Poller" },
+			{ "name": "JOB", "class_name": "Job" }
+		]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Poller", "Job"] }],
+	"triggers": { "crons": ["* * * * *"] },
+	"observability": { "enabled": true }
+}

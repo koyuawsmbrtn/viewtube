@@ -1,0 +1,31 @@
+{
+	"name": "viewtube-proxy-worker-cloudflare",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "wrangler deploy"
+	},
+	"devDependencies": {
+		"wrangler": "^4"
+	},
+	"cloudflare": {
+		"label": "ViewTube proxy worker",
+		"bindings": {
+			"WORKER_URL": {
+				"description": "Base URL of the ViewTube instance this worker serves, for example `https://viewtu.be`."
+			},
+			"WORKER_ID": {
+				"description": "Name shown in `/proxy-health`. Leave empty to get one made up for you."
+			},
+			"POLLERS": {
+				"description": "Parallel polls waiting for jobs, from 1 to 16."
+			}
+		}
+	},
+	"allowScripts": {
+		"workerd@1.20261216.1": true
+	}
+}

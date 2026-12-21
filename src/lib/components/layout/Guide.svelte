@@ -101,6 +101,7 @@
 			</section>
 		{/if}
 		<section class="border-line flex flex-col border-b py-3">
+			{@render entry({ href: '/proxy', icon: 'shield', label: m.run_a_proxy() })}
 			<a
 				href="https://ko-fi.com/bubblineyuri"
 				target="_blank"

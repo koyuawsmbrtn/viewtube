@@ -31,3 +31,4 @@ project.inlang/cache/
 
 # Rust proxy worker build output
 /proxy-worker/target
+/proxy-worker/cloudflare/.wrangler

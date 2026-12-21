@@ -8,6 +8,7 @@ An alternative YouTube web client built with SvelteKit (`@sveltejs/adapter-node`
 - [Project Setup & Scripts](#project-setup--scripts)
 - [Proxy Worker](#proxy-worker)
   - [Run a worker](#run-a-worker)
+  - [Run a worker on Cloudflare Workers](#run-a-worker-on-cloudflare-workers)
   - [Worker settings](#worker-settings)
 - [Environment Reference](#environment-reference)
 - [Troubleshooting](#troubleshooting)
@@ -89,6 +90,26 @@ Check that ViewTube sees the worker:
 ```sh
 curl https://viewtu.be/proxy-health
 ```
+
+### Run a worker on Cloudflare Workers
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/koyuawsmbrtn/viewtube/tree/main/proxy-worker/cloudflare)
+
+`proxy-worker/cloudflare` is a JavaScript port of the worker for Cloudflare Workers that fits the free plan. The button forks it from the GitHub mirror into your account and deploys it. Set `WORKER_URL` during setup to serve another instance than `https://viewtu.be`, or change it later under the worker's Settings, Variables and Secrets.
+
+* Durable Objects keep `POLLERS` poll loops running through alarms, and every job runs in its own Durable Object so each stays within the free plan's 50 subrequests per invocation.
+* A cron trigger every minute restarts any loop that stopped, for example after a redeploy. Opening the worker's own URL starts it right away and shows its status.
+* Cloudflare's addresses are data center addresses, so a worker at home still helps more against bot checks.
+
+Without the button:
+
+```sh
+cd proxy-worker/cloudflare
+npm install
+npx wrangler deploy
+```
+
+ViewTube also explains all of this to visitors at `/proxy`, linked as "Run a proxy" in the sidebar.
 
 ### Worker settings
 

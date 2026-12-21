@@ -12,7 +12,7 @@
 	<div class="pointer-events-none absolute inset-0 z-10">
 		{#each active as e (e.href + e.left + e.top)}
 			<div
-				class="group/end animate-pop pointer-events-auto absolute"
+				class="group/end animate-appear pointer-events-auto absolute"
 				style:left="{e.left * 100}%"
 				style:top="{e.top * 100}%"
 				style:width="{e.width * 100}%"

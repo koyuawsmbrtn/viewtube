@@ -19,7 +19,7 @@
 			{#if teaser}
 				<button
 					type="button"
-					class="animate-pop max-w-64 truncate rounded-full bg-black/70 px-3 py-1.5 text-sm"
+					class="animate-appear max-w-64 truncate rounded-full bg-black/70 px-3 py-1.5 text-sm"
 					onclick={() => ((open = true), dismissed.add(key(teaser)))}>{teaser.teaser}</button
 				>
 			{/if}

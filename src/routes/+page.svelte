@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import SocialMeta from '#lib/components/meta/SocialMeta.svelte';
 	import { goto } from '$app/navigation';
 	import { api, qs, appendUnique } from '#lib/api.js';
@@ -14,7 +15,9 @@
 	let { data } = $props();
 
 	let videos = $derived(data.feed.videos);
-	const fresh = $derived(videos.filter((v) => !isSeen(v)));
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
+	const fresh = $derived(mounted ? videos.filter((v) => !isSeen(v)) : videos);
 	/** @type {any[]} */
 	let localPool = [];
 

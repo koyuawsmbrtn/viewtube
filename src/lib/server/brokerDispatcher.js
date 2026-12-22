@@ -39,11 +39,12 @@ async function collectBody(body) {
 export class BrokerDispatcher extends Dispatcher {
 	/**
 	 * @param {{ dispatch: (opts: any, handler: any) => boolean }} fallback
-	 * @param {{ timeoutMs?: number, allowFallback?: boolean }} [opts]
+	 * @param {{ timeoutMs?: number, allowFallback?: boolean, context?: () => { worker?: string | null } | undefined }} [opts]
 	 */
 	constructor(fallback, opts = {}) {
 		super();
 		this.fallback = fallback;
+		this.context = opts.context;
 		this.timeoutMs = opts.timeoutMs ?? 15_000;
 		this.allowFallback = opts.allowFallback ?? true;
 	}
@@ -71,7 +72,7 @@ export class BrokerDispatcher extends Dispatcher {
 			wake?.();
 			fail(flow.reason);
 		});
-		this.run(opts, handler, flow, fail).catch(fail);
+		this.run(opts, handler, flow, fail, this.context?.()).catch(fail);
 		return true;
 	}
 
@@ -80,8 +81,9 @@ export class BrokerDispatcher extends Dispatcher {
 	 * @param {any} handler
 	 * @param {Flow} flow
 	 * @param {(err: Error) => void} fail
+	 * @param {{ worker?: string | null }} [ctx]
 	 */
-	async run(opts, handler, flow, fail) {
+	async run(opts, handler, flow, fail, ctx) {
 		const url = new URL(opts.path, opts.origin).href;
 		const method = String(opts.method ?? 'GET').toUpperCase();
 		const body = await collectBody(opts.body);
@@ -92,6 +94,10 @@ export class BrokerDispatcher extends Dispatcher {
 			headers: opts.headers,
 			body,
 			timeoutMs: this.timeoutMs,
+			pinned: ctx?.worker ?? null,
+			onClaim: (workerId) => {
+				if (ctx && !ctx.worker) ctx.worker = workerId;
+			},
 			onResponse: (status, headers, statusText, stream) => this.relay(handler, flow, status, headers, statusText, stream),
 			onError: (err, retryable) => {
 				if (flow.aborted || flow.finished || flow.delegated) return;

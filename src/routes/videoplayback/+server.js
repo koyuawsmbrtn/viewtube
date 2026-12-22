@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { reroll, WALL_BYTES } from '#lib/server/playback.js';
+import { PIN_PARAM, pinWorker } from '#lib/server/egress.js';
 
 const ALLOWED = /^[\w-]+\.googlevideo\.com$/;
 const PASS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'last-modified'];
@@ -9,7 +10,8 @@ export async function GET({ url, request }) {
 	const host = url.searchParams.get('host') ?? '';
 	if (!ALLOWED.test(host)) error(400, 'Bad host');
 	const target = new URL('https://' + host + '/videoplayback');
-	for (const [k, v] of url.searchParams) if (k !== 'host') target.searchParams.append(k, v);
+	for (const [k, v] of url.searchParams) if (k !== 'host' && k !== PIN_PARAM) target.searchParams.append(k, v);
+	pinWorker(url.searchParams.get(PIN_PARAM));
 
 	/** @type {Record<string, string>} */
 	const headers = { 'user-agent': 'Mozilla/5.0', accept: '*/*' };

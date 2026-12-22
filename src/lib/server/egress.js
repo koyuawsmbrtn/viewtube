@@ -8,7 +8,7 @@ import { hasOnlineWorker } from './proxyBroker.js';
 const GOOGLE = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|google\.com|googleapis\.com|googleusercontent\.com)$/i;
 const STICKY_MS = 60 * 60 * 1000;
 const MAX_AGENTS = 256;
-/** @type {AsyncLocalStorage<{ sid: string | null }>} */
+/** @type {AsyncLocalStorage<{ sid: string | null, worker?: string | null }>} */
 export const egressContext = new AsyncLocalStorage();
 
 const g = /** @type {any} */ (globalThis);
@@ -21,6 +21,18 @@ const state = (g.__viewtubeEgressState ??= {
 	version: 0,
 	viaWorker: false
 });
+
+export const PIN_PARAM = 'vtw';
+
+/** @param {string | null | undefined} worker */
+export function pinWorker(worker) {
+	const store = egressContext.getStore();
+	if (store && worker && /^[\w.:-]{1,64}$/.test(worker)) store.worker = worker;
+}
+
+export function pinnedWorker() {
+	return egressContext.getStore()?.worker ?? null;
+}
 
 export function egressVersion() {
 	return state.version;
@@ -83,7 +95,7 @@ class Router extends Dispatcher {
 		this.fallback = fallback;
 		this.proxy = proxy;
 		this.allowFallback = brokerOpts.allowFallback;
-		this.broker = new BrokerDispatcher({ dispatch: (opts, handler) => this.direct(opts, handler) }, brokerOpts);
+		this.broker = new BrokerDispatcher({ dispatch: (opts, handler) => this.direct(opts, handler) }, { ...brokerOpts, context: () => egressContext.getStore() });
 	}
 
 	/** @param {any} opts @param {any} handler */

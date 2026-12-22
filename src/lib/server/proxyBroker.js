@@ -76,6 +76,8 @@ function normalizeRequestHeaders(headers) {
  *   body: any,
  *   status: 'queued' | 'claimed' | 'responding' | 'done' | 'cancelled' | 'error',
  *   workerId: string | null,
+ *   pinned: string | null,
+ *   onClaim: ((workerId: string) => void) | null,
  *   createdAt: number,
  *   headerTimer: ReturnType<typeof setTimeout> | null,
  *   onResponse: (status: number, headers: [string, string][], statusText: string, stream: ReadableStream<Uint8Array> | null) => Promise<void>,
@@ -88,7 +90,7 @@ function normalizeRequestHeaders(headers) {
  *   workers: Map<string, WorkerInfo>,
  *   queue: string[],
  *   jobs: Map<string, ProxyJob>,
- *   waiters: Set<(job: ProxyJob | null) => void>,
+ *   waiters: Map<(job: ProxyJob | null) => void, string>,
  *   cancelledByWorker: Map<string, Set<string>>
  * }} BrokerState
  */
@@ -99,9 +101,10 @@ const state = (g.__viewtubeProxyBroker ??= {
 	workers: new Map(),
 	queue: [],
 	jobs: new Map(),
-	waiters: new Set(),
+	waiters: new Map(),
 	cancelledByWorker: new Map()
 });
+if (!(state.waiters instanceof Map)) state.waiters = new Map();
 
 function pruneWorkers() {
 	const now = Date.now();
@@ -168,14 +171,31 @@ function markClaimed(workerId, job) {
 	job.workerId = workerId;
 	const w = state.workers.get(workerId);
 	if (w) w.lastSeenAt = Date.now();
+	job.onClaim?.(workerId);
 }
 
-function nextQueuedJob() {
-	while (state.queue.length > 0) {
-		const id = state.queue.shift();
-		if (!id) continue;
-		const job = state.jobs.get(id);
-		if (job && job.status === 'queued') return job;
+/** @param {string} id */
+function isOnline(id) {
+	const w = state.workers.get(id);
+	return !!w && Date.now() - w.lastSeenAt <= ONLINE_TTL_MS;
+}
+
+/** @param {ProxyJob} job @param {string} workerId */
+function mayClaim(job, workerId) {
+	return !job.pinned || job.pinned === workerId || !isOnline(job.pinned);
+}
+
+/** @param {string} workerId */
+function nextQueuedJob(workerId) {
+	for (let i = 0; i < state.queue.length; i++) {
+		const job = state.jobs.get(state.queue[i]);
+		if (!job || job.status !== 'queued') {
+			state.queue.splice(i--, 1);
+			continue;
+		}
+		if (!mayClaim(job, workerId)) continue;
+		state.queue.splice(i, 1);
+		return job;
 	}
 	return null;
 }
@@ -186,7 +206,7 @@ function nextQueuedJob() {
  * @param {number} [timeoutMs]
  */
 export function waitForJob(workerId, signal, timeoutMs = DEFAULT_LONG_POLL_MS) {
-	const immediate = nextQueuedJob();
+	const immediate = nextQueuedJob(workerId);
 	if (immediate) {
 		markClaimed(workerId, immediate);
 		return Promise.resolve(serializeJob(immediate));
@@ -212,7 +232,7 @@ export function waitForJob(workerId, signal, timeoutMs = DEFAULT_LONG_POLL_MS) {
 		const waiter = (/** @type {ProxyJob | null} */ job) => done(job);
 		const onAbort = () => done(null);
 		const timer = setTimeout(() => done(null), timeoutMs);
-		state.waiters.add(waiter);
+		state.waiters.set(waiter, workerId);
 		signal.addEventListener('abort', onAbort, { once: true });
 	});
 }
@@ -262,6 +282,8 @@ export function cancelJob(id) {
  *   headers: any,
  *   body: any,
  *   timeoutMs: number,
+ *   pinned?: string | null,
+ *   onClaim?: (workerId: string) => void,
  *   onResponse: ProxyJob['onResponse'],
  *   onError: ProxyJob['onError']
  * }} opts
@@ -288,6 +310,8 @@ export function enqueueJob(opts) {
 		body: hasBody ? opts.body : null,
 		status: 'queued',
 		workerId: null,
+		pinned: opts.pinned && isOnline(opts.pinned) ? opts.pinned : null,
+		onClaim: opts.onClaim ?? null,
 		createdAt: Date.now(),
 		headerTimer: null,
 		onResponse: opts.onResponse,
@@ -304,12 +328,14 @@ export function enqueueJob(opts) {
 
 	state.jobs.set(id, job);
 
-	const waiterIter = state.waiters.values().next();
-	if (!waiterIter.done && waiterIter.value) {
-		waiterIter.value(job);
-	} else {
-		state.queue.push(id);
+	let handed = false;
+	for (const [waiter, workerId] of state.waiters) {
+		if (!mayClaim(job, workerId)) continue;
+		waiter(job);
+		handed = true;
+		break;
 	}
+	if (!handed) state.queue.push(id);
 
 	return id;
 }

@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { playbackClient, reroll, PLAYBACK_CLIENTS } from '#lib/server/playback.js';
+import { PIN_PARAM, pinnedWorker } from '#lib/server/egress.js';
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params, url }) {
@@ -14,11 +15,13 @@ export async function GET({ params, url }) {
 				lastErr = info.playability_status?.reason ?? lastErr;
 				continue;
 			}
+			const worker = pinnedWorker();
 			const mpd = await info.toDash({
 				url_transformer: (u) => {
 					const p = new URL('/videoplayback', url.origin);
 					p.search = u.search;
 					p.searchParams.set('host', u.host);
+					if (worker) p.searchParams.set(PIN_PARAM, worker);
 					return p;
 				},
 				format_filter: (f) => !!(f.is_drc || f.is_vb || f.is_auto_dubbed)

@@ -13,6 +13,7 @@
 	const main = $derived([
 		{ href: '/', icon: /** @type {const} */ ('homeOutline'), activeIcon: /** @type {const} */ ('home'), label: m.home() },
 		{ href: '/feed/subscriptions', icon: /** @type {const} */ ('subscriptionsOutline'), activeIcon: /** @type {const} */ ('subscriptions'), label: m.subscriptions() },
+		{ href: '/feed/charts', icon: /** @type {const} */ ('trending'), activeIcon: /** @type {const} */ ('trending'), label: m.charts() },
 		{ href: '/feed/you', icon: /** @type {const} */ ('libraryOutline'), activeIcon: /** @type {const} */ ('library'), label: m.you() }
 	]);
 	const you = $derived([

@@ -2,6 +2,7 @@ import { json, error } from '@sveltejs/kit';
 import { clientFor, authedClient, isTvSession, normalizeAll, remember, recall } from '#lib/server/yt.js';
 import { tvRequest } from '#lib/server/tv.js';
 import { sessionId } from '#lib/server/auth.js';
+import { channelArt } from '#lib/server/channelArt.js';
 
 /** @param {any} arr */
 const best = (arr) => [...(arr ?? [])].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url ?? '';
@@ -93,10 +94,11 @@ export async function GET({ params, url, cookies }) {
 	const ch = /** @type {any} */ (await yt.getChannel(id));
 	const tab = url.searchParams.get('tab') === 'streams' ? 'streams' : 'videos';
 	const sort = /** @type {'newest' | 'popular' | 'oldest'} */ (['popular', 'oldest'].includes(url.searchParams.get('sort') ?? '') ? url.searchParams.get('sort') : 'newest');
-	const [page, info, subscribed] = await Promise.all([
+	const [page, info, subscribed, art] = await Promise.all([
 		(tab === 'streams' ? ch.getLiveStreams() : ch.getVideos()).then((/** @type {any} */ p) => sorted(p, sort)).catch(() => null),
 		about(ch),
-		subscribedTo(sid, id, ch)
+		subscribedTo(sid, id, ch),
+		channelArt(id)
 	]);
 	const liveVideo = await liveNow(id, ch, tab === 'streams' ? page : undefined);
 	const h = ch.header;
@@ -108,7 +110,8 @@ export async function GET({ params, url, cookies }) {
 		title: meta.title ?? '',
 		description: meta.description ?? '',
 		avatar: best(meta.avatar ?? h?.content?.image?.avatar?.image),
-		banner: best(h?.content?.banner?.image),
+		banner: art.banner || best(h?.content?.banner?.image),
+		tvBackground: art.tvBackground,
 		handle: parts.find((/** @type {string} */ p) => p.startsWith('@')) ?? '',
 		subscribers: parts.find((/** @type {string} */ p) => /subscriber/i.test(p)) ?? '',
 		videoCount: parts.find((/** @type {string} */ p) => /video/i.test(p)) ?? '',

@@ -5,9 +5,10 @@
 	import { addToQueue } from '#lib/state/player.svelte.js';
 	import { openSave, openShare } from '#lib/state/ui.svelte.js';
 	import { toast } from '#lib/state/toasts.svelte.js';
+	import { hideVideo } from '#lib/state/hidden.svelte.js';
 
-	/** @type {{ video: import('#lib/api.js').Video, playlistId?: string, onremoved?: () => void, class?: string }} */
-	let { video, playlistId, onremoved, class: cls = '' } = $props();
+	/** @type {{ video: import('#lib/api.js').Video, playlistId?: string, onremoved?: () => void, hideable?: boolean, class?: string }} */
+	let { video, playlistId, onremoved, hideable = false, class: cls = '' } = $props();
 </script>
 
 <Menu>
@@ -18,6 +19,10 @@
 	<MenuItem icon="watchLater" onclick={() => addToWatchLater(video)}>{m.save_to_watch_later()}</MenuItem>
 	<MenuItem icon="playlistAdd" onclick={() => openSave(video)}>{m.save_to_playlist()}</MenuItem>
 	<MenuItem icon="share" onclick={() => openShare(video.id, video.title)}>{m.share()}</MenuItem>
+	{#if hideable}
+		<div class="border-line my-2 border-t"></div>
+		<MenuItem icon="block" onclick={() => hideVideo(video)}>{m.not_interested()}</MenuItem>
+	{/if}
 	{#if playlistId}
 		<div class="border-line my-2 border-t"></div>
 		<MenuItem

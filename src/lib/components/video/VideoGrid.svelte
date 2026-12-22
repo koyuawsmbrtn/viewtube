@@ -3,14 +3,14 @@
 	import VideoCard from './VideoCard.svelte';
 	import PlaylistRow from './PlaylistRow.svelte';
 
-	/** @type {{ items: import('#lib/api.js').Item[], loading?: boolean, showAvatar?: boolean }} */
-	let { items, loading = false, showAvatar = true } = $props();
+	/** @type {{ items: import('#lib/api.js').Item[], loading?: boolean, showAvatar?: boolean, hideable?: boolean }} */
+	let { items, loading = false, showAvatar = true, hideable = false } = $props();
 </script>
 
 <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-x-4 gap-y-10">
 	{#each items as item (item.type + item.id)}
 		{#if item.type === 'video'}
-			<VideoCard video={item} {showAvatar} />
+			<VideoCard video={item} {showAvatar} {hideable} />
 		{:else if item.type === 'playlist'}
 			<PlaylistRow playlist={item} layout="card" />
 		{/if}

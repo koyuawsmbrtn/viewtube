@@ -6,6 +6,7 @@
 	import { playback } from '#lib/state/player.svelte.js';
 	import SubscribeButton from '../video/SubscribeButton.svelte';
 	import LikeDislike from './LikeDislike.svelte';
+	import HypeButton from './HypeButton.svelte';
 	import Description from './Description.svelte';
 
 	/** @type {{ video: import('#lib/api.js').VideoDetails }} */
@@ -34,6 +35,7 @@
 
 	<div class="scrollbar-none -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-2">
 		<LikeDislike videoId={video.id} likes={video.likes} liked={video.liked} />
+		{#if video.hype}<HypeButton videoId={video.id} channelId={video.authorId} points={video.hype.points} />{/if}
 		<IconButton icon="share" label={m.share()} class="bg-tint hover:bg-tint-strong shrink-0" onclick={() => openShare(video.id, video.title, playback.currentTime)} />
 		<IconButton
 			icon={isInWatchLater(video.id) ? 'check' : 'watchLater'}

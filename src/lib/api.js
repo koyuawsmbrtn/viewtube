@@ -1,7 +1,7 @@
 /**
  * @typedef {{ type: 'video', id: string, title: string, author: string, authorId: string,
  *   thumbnail: string, duration: string, views: string, published: string, live: boolean,
- *   upcoming?: boolean, startsAt?: number, badge?: string, membersOnly?: boolean, watched?: number }} Video
+ *   upcoming?: boolean, startsAt?: number, badge?: string, membersOnly?: boolean, watched?: number, rank?: string }} Video
  * @typedef {{ type: 'channel', id: string, title: string, thumbnail: string, handle: string,
  *   subscribers: string, videoCount: string, description: string }} Channel
  * @typedef {{ type: 'playlist', id: string, title: string, author: string, authorId: string,
@@ -27,7 +27,7 @@
  *   lengthSeconds: number, live: boolean, keywords: string[], dash: string, chapters: Chapter[],
  *   category: string, music: boolean, hls: string | null, upcoming: boolean, startsAt: number | null, unplayable: { reason: string, kind: import('#lib/utils/unavailable.js').UnavailableKind } | null,
  *   storyboard: Storyboard | null, captions: CaptionTrack[],
- *   endscreen?: EndscreenElement[], cards?: InfoCard[], watermark?: Watermark | null,
+ *   endscreen?: EndscreenElement[], cards?: InfoCard[], watermark?: Watermark | null, hype?: { points: string, label: string } | null,
  *   translationLanguages: {lang: string, label: string}[], related: Item[], nextId: string | null }} VideoDetails
  * @typedef {{ start: number, end: number, category: string, action: string, uuid: string }} Segment
  * @typedef {{ text?: string, emoji?: string, alt?: string }} ChatRun

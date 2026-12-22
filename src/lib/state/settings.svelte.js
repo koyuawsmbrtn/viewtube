@@ -30,6 +30,7 @@ export const settings = persisted('vt-settings', {
 	/** @type {'system' | 'dark' | 'light'} */
 	theme: 'system',
 	showDislikes: true,
+	tvBackgrounds: true,
 	resumePlayback: true,
 	saveHistory: true,
 	/** @type {'auto' | number} */

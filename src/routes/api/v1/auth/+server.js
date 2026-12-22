@@ -2,36 +2,12 @@ import { json, error } from '@sveltejs/kit';
 import { Innertube, UniversalCache } from 'youtubei.js';
 import { sessionId, getSession, setSession, clearSession } from '#lib/server/auth.js';
 import { authedClient, forgetAuthed } from '#lib/server/yt.js';
+import { accountInfo, forgetAccount } from '#lib/server/account.js';
 
 /** @type {Map<string, {code: string, url: string, expires: number, status: 'pending'|'error', error?: string}>} */
 const pending = new Map();
 /** @type {Map<string, any>} */
 const finished = new Map();
-/** @type {Map<string, {name: string, photo: string, handle: string, at: number}>} */
-const accounts = new Map();
-
-/** @param {string} sid */
-async function accountInfo(sid) {
-	const hit = accounts.get(sid);
-	if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit;
-	const fallback = { name: 'Signed in', photo: '', handle: '', at: Date.now() };
-	try {
-		const yt = await authedClient(sid);
-		const info = /** @type {any} */ (await yt?.account.getInfo());
-		const h = info?.contents?.contents?.[0] ?? info?.contents?.[0];
-		const acc = {
-			name: h?.account_name?.toString() ?? fallback.name,
-			photo: h?.account_photo?.[0]?.url ?? '',
-			handle: h?.channel_handle?.toString() ?? '',
-			at: Date.now()
-		};
-		accounts.set(sid, acc);
-		return acc;
-	} catch {
-		return fallback;
-	}
-}
-
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ cookies, url }) {
 	const sid = sessionId(cookies, url);
@@ -40,7 +16,7 @@ export async function GET({ cookies, url }) {
 		finished.delete(sid);
 		pending.delete(sid);
 		forgetAuthed(sid);
-		accounts.delete(sid);
+		forgetAccount(sid);
 		setSession(sid, { tokens: done });
 	}
 	const s = getSession(sid);
@@ -64,7 +40,7 @@ export async function POST({ cookies, url, request }) {
 			error(400, 'That does not look like a youtube.com cookie (SAPISID is missing).');
 		}
 		forgetAuthed(sid);
-		accounts.delete(sid);
+		forgetAccount(sid);
 		try {
 			setSession(sid, { cookie });
 		} catch (e) {
@@ -112,7 +88,7 @@ export async function DELETE({ cookies, url }) {
 		const yt = await authedClient(sid).catch(() => null);
 		if (getSession(sid)?.tokens) await yt?.session.signOut().catch(() => {});
 		forgetAuthed(sid);
-		accounts.delete(sid);
+		forgetAccount(sid);
 		pending.delete(sid);
 		finished.delete(sid);
 		clearSession(sid);

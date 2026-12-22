@@ -7,6 +7,7 @@ import { AUTO_GENERATED } from '#lib/server/music.js';
 import { classify } from '#lib/utils/unavailable.js';
 import { distrustWorker } from '#lib/server/egress.js';
 import { endscreen, cards, watermark } from '#lib/server/annotations.js';
+import { hypeState } from '#lib/server/hype.js';
 
 /** @param {any} info */
 function chapters(info) {
@@ -140,6 +141,7 @@ export async function GET({ params, url, cookies }) {
 			endscreen: endscreen(info),
 			cards: cards(info),
 			watermark: watermark(info),
+			hype: hypeState(info),
 			captions: captions(info),
 			translationLanguages: (info.captions?.translation_languages ?? []).map((/** @type {any} */ l) => ({
 				lang: l.language_code,

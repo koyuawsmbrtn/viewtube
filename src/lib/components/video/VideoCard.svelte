@@ -1,13 +1,13 @@
 <script>
 	import { avatarFor, channelHrefFor } from '#lib/state/avatars.svelte.js';
-	import { Avatar } from '#lib/components/ui/index.js';
+	import { Avatar, Icon } from '#lib/components/ui/index.js';
 	import { ago } from '#lib/utils/format.js';
 	import Thumbnail from './Thumbnail.svelte';
 	import VideoMenu from './VideoMenu.svelte';
 	import MembersBadge from './MembersBadge.svelte';
 
-	/** @type {{ video: import('#lib/api.js').Video & { authorThumbnail?: string }, showAvatar?: boolean }} */
-	let { video, showAvatar = true } = $props();
+	/** @type {{ video: import('#lib/api.js').Video & { authorThumbnail?: string }, showAvatar?: boolean, hideable?: boolean }} */
+	let { video, showAvatar = true, hideable = false } = $props();
 	const href = $derived(`/watch?v=${video.id}`);
 	const channelHref = $derived(channelHrefFor(video));
 </script>
@@ -29,9 +29,10 @@
 				<div class="truncate">
 					{video.views}{#if video.views && video.published}&nbsp;•&nbsp;{/if}{ago(video.published)}
 				</div>
+				{#if video.rank}<div class="flex items-center gap-1 truncate"><Icon name="star" size={14} />{video.rank}</div>{/if}
 				{#if video.membersOnly}<MembersBadge />{/if}
 			</div>
 		</div>
-		<VideoMenu {video} class="-me-2 shrink-0 self-start opacity-0 group-hover:opacity-100 focus:opacity-100" />
+		<VideoMenu {video} {hideable} class="-me-2 shrink-0 self-start opacity-0 group-hover:opacity-100 focus:opacity-100" />
 	</div>
 </article>

@@ -307,5 +307,12 @@
 	"toast_no_watched_videos": "Aucune vidéo regardée à supprimer",
 	"toast_removed_watched": "{count} vidéos regardées supprimées",
 	"toast_removed_from_playlist": "Supprimée de la playlist",
-	"info_cards": "Fiches info"
+	"info_cards": "Fiches info",
+	"not_interested": "Pas intéressé",
+	"toast_video_hidden": "Masqué de votre flux pendant 7 jours",
+	"charts": "Classements",
+	"hype": "Hype",
+	"toast_hyped": "Hype envoyé",
+	"tv_backgrounds": "Arrière plans TV des chaînes",
+	"tv_backgrounds_hint": "Affiche derrière la page de la chaîne l’image d’arrière plan définie pour YouTube sur la TV"
 }

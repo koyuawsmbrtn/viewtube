@@ -10,6 +10,7 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { accountSubs } from '#lib/state/subscriptions.svelte.js';
 	import { local, isSeen } from '#lib/state/library.svelte.js';
+	import { isHidden } from '#lib/state/hidden.svelte.js';
 	import { interleave, subscriptionPool } from '#lib/utils/feedMix.js';
 
 	let { data } = $props();
@@ -17,7 +18,7 @@
 	let videos = $derived(data.feed.videos);
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
-	const fresh = $derived(mounted ? videos.filter((v) => !isSeen(v)) : videos);
+	const fresh = $derived(mounted ? videos.filter((v) => !isSeen(v) && !isHidden(v)) : videos);
 	/** @type {any[]} */
 	let localPool = [];
 
@@ -74,7 +75,7 @@
 
 	<div class={['pt-4 pb-10 transition-opacity', switching && 'opacity-50']}>
 		{#if fresh.length || switching}
-			<VideoGrid items={fresh} loading={switching && !fresh.length} />
+			<VideoGrid items={fresh} loading={switching && !fresh.length} hideable />
 		{:else}
 			<p class="text-fg-muted py-24 text-center">{m.nothing_here()}</p>
 		{/if}

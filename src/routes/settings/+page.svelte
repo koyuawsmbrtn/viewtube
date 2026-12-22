@@ -94,6 +94,8 @@
 			</select>
 		{/snippet}
 		{@render row(m.location(), m.location_hint(), loc)}
+		{#snippet tv()}<Toggle bind:checked={settings.tvBackgrounds} />{/snippet}
+		{@render row(m.tv_backgrounds(), m.tv_backgrounds_hint(), tv)}
 	</section>
 
 	<section class="mb-10">

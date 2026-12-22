@@ -326,5 +326,12 @@
 	"toast_no_watched_videos": "No watched videos to remove",
 	"toast_removed_watched": "Removed {count} watched videos",
 	"toast_removed_from_playlist": "Removed from playlist",
-	"info_cards": "Info cards"
+	"info_cards": "Info cards",
+	"not_interested": "Not interested",
+	"toast_video_hidden": "Hidden from your feed for 7 days",
+	"charts": "Charts",
+	"hype": "Hype",
+	"toast_hyped": "Hyped",
+	"tv_backgrounds": "Channel TV backgrounds",
+	"tv_backgrounds_hint": "Show the full background image a channel set for YouTube on TV behind its channel page"
 }

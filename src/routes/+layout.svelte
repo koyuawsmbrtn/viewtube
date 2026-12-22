@@ -16,6 +16,7 @@
 	import ShareDialog from '#lib/components/video/ShareDialog.svelte';
 	import { auth, refreshAuth } from '#lib/state/auth.svelte.js';
 	import { loadRemoteWatchLater } from '#lib/state/library.svelte.js';
+	import { loadHidden } from '#lib/state/hidden.svelte.js';
 	import { loadAccountSubs, clearAccountSubs } from '#lib/state/subscriptions.svelte.js';
 	import { settings } from '#lib/state/settings.svelte.js';
 	import { ui } from '#lib/state/ui.svelte.js';
@@ -49,6 +50,7 @@
 	$effect(() => {
 		const signedIn = auth.state.signedIn;
 		untrack(() => {
+			loadHidden();
 			if (signedIn) {
 				loadRemoteWatchLater();
 				loadAccountSubs();

@@ -9,6 +9,7 @@
 	import { accountSubs } from '#lib/state/subscriptions.svelte.js';
 	import VideoGrid from '#lib/components/video/VideoGrid.svelte';
 	import SubscribeButton from '#lib/components/video/SubscribeButton.svelte';
+	import { settings } from '#lib/state/settings.svelte.js';
 
 	let { data } = $props();
 	const ch = $derived(data.channel);
@@ -61,9 +62,18 @@
 <svelte:head><title>{ch.title} • ViewTube</title></svelte:head>
 <SocialMeta title={ch.title} description={ch.description} path="/channel/{ch.id}" image={ch.avatar} imageWidth={900} imageHeight={900} type="profile" />
 
-<div class="mx-auto max-w-[1284px] px-4 pb-10 sm:px-6">
+{#if settings.tvBackgrounds && ch.tvBackground}
+	<div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+		<img src={ch.tvBackground} alt="" class="size-full object-cover object-top opacity-40" referrerpolicy="no-referrer" />
+		<div class="from-page/40 via-page/85 to-page absolute inset-0 bg-gradient-to-b"></div>
+	</div>
+{/if}
+
+<div class="relative mx-auto max-w-[1284px] px-4 pb-10 sm:px-6">
 	{#if ch.banner}
-		<img src={ch.banner} alt="" class="mt-4 aspect-[6.2] w-full rounded-xl object-cover" referrerpolicy="no-referrer" />
+		<div class="bg-tint mt-4 aspect-[6.2] w-full overflow-hidden rounded-2xl">
+			<img src={ch.banner} alt="" class="size-full object-cover" referrerpolicy="no-referrer" />
+		</div>
 	{/if}
 	<header class="my-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
 		{#if liveVideo}

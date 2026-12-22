@@ -5,6 +5,7 @@
 	import VideoGrid from '#lib/components/video/VideoGrid.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { local } from '#lib/state/library.svelte.js';
+	import { isHidden } from '#lib/state/hidden.svelte.js';
 
 	/** @type {import('#lib/api.js').Video[]} */
 	let videos = $state([]);
@@ -44,7 +45,7 @@
 	{#if !loading && !videos.length}
 		<p class="text-fg-muted py-24 text-center">{m.no_subscriptions()}</p>
 	{:else}
-		<VideoGrid items={videos} {loading} />
+		<VideoGrid items={videos.filter((v) => !isHidden(v))} {loading} hideable />
 	{/if}
 	<InfiniteScroll onmore={more} enabled={!!continuation} />
 </div>

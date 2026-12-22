@@ -313,6 +313,8 @@
 	"charts": "Classements",
 	"hype": "Hype",
 	"toast_hyped": "Hype envoyé",
+	"hype_needs_cookies": "Pour envoyer un hype, connectez vous avec les cookies YouTube. La connexion Google ne le permet pas.",
+	"hype_refused": "YouTube a refusé ce hype. La vidéo n'est peut être pas éligible, vous n'avez plus de hypes ou votre connexion a expiré.",
 	"tv_backgrounds": "Arrière plans TV des chaînes",
 	"tv_backgrounds_hint": "Affiche derrière la page de la chaîne l’image d’arrière plan définie pour YouTube sur la TV"
 }

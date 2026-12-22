@@ -48,6 +48,9 @@ export async function hypeVideo(yt, videoId, channelId) {
 	};
 }
 
+/** @param {any} e */
+export const hypeRefused = (e) => /FAILED_PRECONDITION/.test(String(e?.info ?? ''));
+
 const HYPE_WINDOW = 7 * 24 * 60 * 60 * 1000;
 
 /** @param {any} info */

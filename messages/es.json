@@ -313,6 +313,8 @@
 	"charts": "Listas de éxitos",
 	"hype": "Hype",
 	"toast_hyped": "Hype enviado",
+	"hype_needs_cookies": "Para dar hype tienes que iniciar sesión con cookies de YouTube. Con el inicio de sesión de Google no es posible.",
+	"hype_refused": "YouTube rechazó este hype. Puede que el vídeo no cumpla los requisitos, que no te queden hypes o que tu sesión haya caducado.",
 	"tv_backgrounds": "Fondos de TV de los canales",
 	"tv_backgrounds_hint": "Muestra detrás de la página del canal la imagen de fondo que el canal configuró para YouTube en la TV"
 }

@@ -332,6 +332,8 @@
 	"charts": "Charts",
 	"hype": "Hype",
 	"toast_hyped": "Hyped",
+	"hype_needs_cookies": "Hyping needs a sign in with YouTube cookies. Google sign in cannot do it.",
+	"hype_refused": "YouTube refused this hype. The video may not be eligible, you may have no hypes left, or your sign in has expired.",
 	"tv_backgrounds": "Channel TV backgrounds",
 	"tv_backgrounds_hint": "Show the full background image a channel set for YouTube on TV behind its channel page"
 }

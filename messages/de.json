@@ -332,6 +332,8 @@
 	"charts": "Charts",
 	"hype": "Hype",
 	"toast_hyped": "Gehypt",
+	"hype_needs_cookies": "Zum Hypen musst du dich mit YouTube Cookies anmelden. Mit der Google Anmeldung geht das nicht.",
+	"hype_refused": "YouTube hat diesen Hype abgelehnt. Vielleicht ist das Video nicht berechtigt, du hast keine Hypes mehr übrig oder deine Anmeldung ist abgelaufen.",
 	"tv_backgrounds": "TV Hintergründe von Kanälen",
 	"tv_backgrounds_hint": "Zeigt das Hintergrundbild, das ein Kanal für YouTube auf dem Fernseher festgelegt hat, hinter der Kanalseite"
 }

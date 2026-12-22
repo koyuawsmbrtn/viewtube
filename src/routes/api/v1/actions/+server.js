@@ -1,8 +1,9 @@
 import { json, error } from '@sveltejs/kit';
-import { authedClient, rateVideo } from '#lib/server/yt.js';
+import { authedClient, isTvSession, rateVideo } from '#lib/server/yt.js';
 import { sessionId } from '#lib/server/auth.js';
 import { forgetSubscriptions, rememberSubscribed } from '#lib/server/tv.js';
-import { hypeVideo } from '#lib/server/hype.js';
+import { hypeRefused, hypeVideo } from '#lib/server/hype.js';
+import { m } from '#lib/paraglide/messages.js';
 
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ url, cookies, request }) {
@@ -13,9 +14,11 @@ export async function POST({ url, cookies, request }) {
 	if (typeof id !== 'string' || !/^[\w-]{11}$|^UC[\w-]{22}$/.test(id)) error(400, 'Bad id');
 	if (action === 'hype') {
 		if (!/^[\w-]{11}$/.test(id) || typeof channel !== 'string' || !/^UC[\w-]{22}$/.test(channel)) error(400, 'Bad id');
+		if (isTvSession(sid)) error(501, m.hype_needs_cookies());
 		try {
 			return json(await hypeVideo(yt, id, channel));
 		} catch (e) {
+			if (hypeRefused(e)) error(409, m.hype_refused());
 			error(502, /** @type {Error} */ (e).message);
 		}
 	}

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 const ONLINE_TTL_MS = 45_000;
 const MAX_QUEUED = 128;
 const DEFAULT_LONG_POLL_MS = 25_000;
+const DEMOTE_MS = 15 * 60_000;
 const DROP_REQUEST_HEADERS = new Set([
 	'host',
 	'connection',
@@ -91,7 +92,8 @@ function normalizeRequestHeaders(headers) {
  *   queue: string[],
  *   jobs: Map<string, ProxyJob>,
  *   waiters: Map<(job: ProxyJob | null) => void, string>,
- *   cancelledByWorker: Map<string, Set<string>>
+ *   cancelledByWorker: Map<string, Set<string>>,
+ *   demoted: Map<string, number>
  * }} BrokerState
  */
 
@@ -102,9 +104,11 @@ const state = (g.__viewtubeProxyBroker ??= {
 	queue: [],
 	jobs: new Map(),
 	waiters: new Map(),
-	cancelledByWorker: new Map()
+	cancelledByWorker: new Map(),
+	demoted: new Map()
 });
 if (!(state.waiters instanceof Map)) state.waiters = new Map();
+state.demoted ??= new Map();
 
 function pruneWorkers() {
 	const now = Date.now();
@@ -180,9 +184,30 @@ function isOnline(id) {
 	return !!w && Date.now() - w.lastSeenAt <= ONLINE_TTL_MS;
 }
 
+/** @param {string} id */
+function isDemoted(id) {
+	const until = state.demoted.get(id);
+	if (until && until <= Date.now()) state.demoted.delete(id);
+	return !!until && until > Date.now();
+}
+
+/** @param {string} id */
+function healthyAlternative(id) {
+	for (const w of onlineWorkers()) if (w.id !== id && !isDemoted(w.id)) return true;
+	return false;
+}
+
+/** @param {string | null | undefined} id */
+export function demoteWorker(id) {
+	if (!id || !state.workers.has(id)) return;
+	state.demoted.set(id, Date.now() + DEMOTE_MS);
+	console.log(`[proxy] worker ${id} got a soft block from YouTube, preferring other workers for ${DEMOTE_MS / 60_000} minutes`);
+}
+
 /** @param {ProxyJob} job @param {string} workerId */
 function mayClaim(job, workerId) {
-	return !job.pinned || job.pinned === workerId || !isOnline(job.pinned);
+	if (job.pinned && isOnline(job.pinned)) return job.pinned === workerId;
+	return !isDemoted(workerId) || !healthyAlternative(workerId);
 }
 
 /** @param {string} workerId */

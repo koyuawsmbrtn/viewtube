@@ -5,7 +5,7 @@ import { tvVideoState } from '#lib/server/tv.js';
 import { sessionId } from '#lib/server/auth.js';
 import { AUTO_GENERATED } from '#lib/server/music.js';
 import { classify } from '#lib/utils/unavailable.js';
-import { rotate, egressContext } from '#lib/server/egress.js';
+import { distrustWorker } from '#lib/server/egress.js';
 import { endscreen, cards, watermark } from '#lib/server/annotations.js';
 
 /** @param {any} info */
@@ -55,21 +55,30 @@ function captions(info) {
 	}));
 }
 
+/** @param {any} info */
+function blocked(info) {
+	const ps = info.playability_status ?? {};
+	if (!info.basic_info?.title) return /bot|sign in|anmelden|LOGIN_REQUIRED/i.test(`${ps.reason} ${ps.status}`);
+	return ps.status === 'UNPLAYABLE' && !info.basic_info.is_upcoming && classify(ps.status, ps.reason) === 'other';
+}
+
 /**
  * @param {string} id
  * @param {any} first
  * @param {any} tvYt
  */
-async function retryPastBotCheck(id, first, tvYt) {
-	if (!/bot|sign in|anmelden|LOGIN_REQUIRED/i.test(`${first.playability_status?.reason} ${first.playability_status?.status}`)) return first;
-	rotate(egressContext.getStore()?.sid);
+async function retryElsewhere(id, first, tvYt) {
+	distrustWorker();
+	let best = first;
 	for (const make of [() => playbackClient(), () => tvYt]) {
 		const alt = await make();
 		if (!alt) continue;
 		const info = /** @type {any} */ (await alt.getInfo(id).catch(() => null));
-		if (info?.basic_info?.title) return info;
+		if (!info?.basic_info?.title) continue;
+		if (!blocked(info)) return info;
+		if (!best.basic_info?.title) best = info;
 	}
-	return first;
+	return best;
 }
 
 /** @type {import('./$types').RequestHandler} */
@@ -81,7 +90,7 @@ export async function GET({ params, url, cookies }) {
 	const [first, state] = /** @type {[any, {liked: boolean, subscribed: boolean} | null]} */ (
 		await Promise.all([yt.getInfo(params.id), tvYt ? tvVideoState(tvYt, params.id).catch(() => null) : null])
 	);
-	const info = first.basic_info.title ? first : await retryPastBotCheck(params.id, first, tvYt);
+	const info = blocked(first) ? await retryElsewhere(params.id, first, tvYt) : first;
 	const b = info.basic_info;
 	if (!b.title) {
 		const ps = info.playability_status ?? {};

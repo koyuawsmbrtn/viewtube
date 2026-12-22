@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { Agent, Dispatcher, ProxyAgent, getGlobalDispatcher, setGlobalDispatcher } from 'undici';
 import { BrokerDispatcher } from './brokerDispatcher.js';
-import { hasOnlineWorker } from './proxyBroker.js';
+import { hasOnlineWorker, demoteWorker } from './proxyBroker.js';
 
 const GOOGLE = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|google\.com|googleapis\.com|googleusercontent\.com)$/i;
 const STICKY_MS = 60 * 60 * 1000;
@@ -28,6 +28,14 @@ export const PIN_PARAM = 'vtw';
 export function pinWorker(worker) {
 	const store = egressContext.getStore();
 	if (store && worker && /^[\w.:-]{1,64}$/.test(worker)) store.worker = worker;
+}
+
+export function distrustWorker() {
+	const store = egressContext.getStore();
+	if (!store) return;
+	demoteWorker(store.worker);
+	store.worker = null;
+	rotate(store.sid);
 }
 
 export function pinnedWorker() {

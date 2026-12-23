@@ -32,6 +32,6 @@
 		<a href="/channel/{video.authorId}" target="_blank" rel="noopener" class="pointer-events-auto shrink-0">
 			<Avatar src={video.authorThumbnail} name={video.author} size={40} />
 		</a>
-		<a href={watchUrl} target="_blank" rel="noopener" class="pointer-events-auto min-w-0 truncate text-lg font-medium">{video.title}</a>
+		<a href={watchUrl} target="_blank" rel="noopener" class="pointer-events-auto font-heading min-w-0 truncate text-lg font-medium">{video.title}</a>
 	</div>
 </div>

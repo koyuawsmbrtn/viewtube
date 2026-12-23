@@ -22,7 +22,7 @@
 		</a>
 	{/if}
 	<div class="min-w-0 flex-1">
-		<p class="line-clamp-2 text-lg leading-snug font-medium">{video.title}</p>
+		<p class="font-heading line-clamp-2 text-lg leading-snug font-medium">{video.title}</p>
 		{#if line}<p class="mt-0.5 truncate text-sm text-white/80">{line}</p>{/if}
 	</div>
 </div>

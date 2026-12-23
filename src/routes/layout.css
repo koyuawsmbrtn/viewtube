@@ -1,9 +1,11 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/figtree';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
 	--font-sans: 'Roboto', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+	--font-heading: 'YouTube Sans', 'Figtree Variable', var(--font-sans);
 
 	--color-page: var(--vt-page);
 	--color-raised: var(--vt-raised);
@@ -77,6 +79,11 @@
 	}
 	body {
 		@apply min-h-dvh text-sm;
+	}
+	h1,
+	h2,
+	h3 {
+		@apply font-heading;
 	}
 	button:not(:disabled),
 	[role='button']:not(:disabled) {

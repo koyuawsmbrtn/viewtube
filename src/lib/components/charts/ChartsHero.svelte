@@ -42,7 +42,7 @@
 		{/key}
 		<div class="absolute inset-0 -z-10 bg-gradient-to-r from-black via-black/80 to-transparent sm:via-35% sm:to-60% rtl:bg-gradient-to-l"></div>
 		<div class="flex w-full flex-col justify-end gap-4 p-5 sm:w-[42%] sm:justify-center sm:p-10">
-			<a href="/watch?v={current.id}" class="line-clamp-2 text-2xl leading-tight font-bold sm:text-4xl">{current.title}</a>
+			<a href="/watch?v={current.id}" class="font-heading line-clamp-2 text-2xl leading-tight font-bold sm:text-4xl">{current.title}</a>
 			{#if current.description}
 				<p class="hidden text-base leading-snug text-white/80 sm:line-clamp-4">{current.description}</p>
 			{/if}
